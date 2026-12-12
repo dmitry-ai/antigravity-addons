@@ -6,13 +6,15 @@
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
  * @used-by {@link import('./antigravity-shell.js')}
  * @used-by {@link import('./profile-endpoints.js')}
+ * @used-by {@link import('./test-antigravity-shell.js')}
  */
 const isCandidateTarget = target => {
 	let r = false;
 	if ('page' === target.type) {
 		try {
 			const url = new URL(target.url);
-			r = 'https:' === url.protocol && ['localhost', '127.0.0.1'].includes(url.hostname) && Boolean(url.port);
+			// 2026-12-13 "Accept http loopback scheme of Antigravity 2.40 in shell detection": https://github.com/dmitry-ai/antigravity-addons/issues/79
+			r = ['http:', 'https:'].includes(url.protocol) && ['localhost', '127.0.0.1'].includes(url.hostname) && Boolean(url.port);
 		}
 		catch {
 			r = false;
@@ -30,6 +32,7 @@ const shellProbe = '({product:window.__APP_CONFIG__?.productName,csrf:typeof win
  * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./runtime-health.js').inspectRuntime}
  * @used-by {@link import('./runtime-health.js')}
+ * @used-by {@link import('./test-antigravity-shell.js')}
  */
-const isShell = info => /antigravity/i.test(info?.product || '') && 'string' === info.csrf && 'loading' !== info.ready && true === info.appRoot && 'function' === info.nativeStorage && /^https:\/\/(localhost|127\.0\.0\.1):\d+$/.test(info.origin);
+const isShell = info => /antigravity/i.test(info?.product || '') && 'string' === info.csrf && 'loading' !== info.ready && true === info.appRoot && 'function' === info.nativeStorage && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(info.origin);
 module.exports = {isCandidateTarget, shellProbe, isShell};
