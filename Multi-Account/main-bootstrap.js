@@ -292,6 +292,7 @@ const ensureInitialWindowVisible = ({app, appRequire, BaseWindow}) => {
 /**
  * @used-by {@link bootstrap}
  * @used-by {@link import('./main-bootstrap.js')}
+ * @used-by {@link import('./main-bootstrap.test.js')}
  * @uses {@link import('./window-identity.js').allWindows}
  */
 const listManagedWindows = ({appRequire, BaseWindow, BrowserWindow, windowIdentity}) => {
@@ -302,7 +303,8 @@ const listManagedWindows = ({appRequire, BaseWindow, BrowserWindow, windowIdenti
 	for (const win of candidates) {
 		const contents = utils?.getHubWebContents?.(win) ?? win.webContents;
 		const url = contents?.getURL?.() || '';
-		if (hubWindows.includes(win) || (BaseWindow && win instanceof BaseWindow) || /^https:\/\/(127\.0\.0\.1|localhost):\d+\//.test(url)) {
+		// 2026-12-13 "Accept http loopback scheme of Antigravity 2.40 in shell detection": https://github.com/dmitry-ai/antigravity-addons/issues/79
+		if (hubWindows.includes(win) || (BaseWindow && win instanceof BaseWindow) || /^https?:\/\/(127\.0\.0\.1|localhost):\d+\//.test(url)) {
 			r.push(win);
 		}
 	}
