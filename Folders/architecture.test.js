@@ -874,3 +874,63 @@ test('Folders view state is isolated per window instance and profile, survives c
 	assert.deepEqual([...view.state.collapsed], ['folder:ten']);
 	view.dispose();
 });
+// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+test('New instances without saved view state collapse all folders by default across preloaded and async config updates while preserving user expansions', async context => {
+	const {directory, filename} = scratch(context);
+	const runtime = createFoldersRuntime({
+		broadcast: () => {},
+		filename,
+		stateRoot: directory
+	});
+	context.after(() => runtime.dispose());
+	const initial = runtime.request({method: 'GET'});
+	const ctxNew = {activeWindowIds: ['A0:101'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:101'};
+	const preloadedWin = {
+		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, ctxNew),
+		__FOLDERS_REVISION__: initial.revision,
+		__PROJECT_FOLDERS_DATA__: initial.data
+	};
+	const preloadedView = new FoldersView(preloadedWin, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
+	await preloadedView.loadViewState();
+	await preloadedView.readConfig();
+	preloadedView.handleProjects(projects);
+	for (const folder of initial.data.folders) {
+		assert.equal(preloadedView.state.collapsed.has(`folder:${folder.id}`), true, `Expected folder:${folder.id} to be collapsed by default`);
+	}
+	for (const project of projects) {
+		assert.equal(preloadedView.state.collapsed.has(`project:${project.id}`), true, `Expected project:${project.id} to be collapsed by default`);
+	}
+	const rows = model.buildRows({collapsed: preloadedView.state.collapsed, data: preloadedView.data, projects: preloadedView.state.projects, summaries: new Map()});
+	assert.deepEqual(rows.map(row => row.key), ['folder:empty', 'folder:root', 'project:p3']);
+	assert.equal(rows.every(row => false === row.expanded), true);
+	preloadedView.dispose();
+	const ctxAsync = {activeWindowIds: ['A0:102'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:102'};
+	const asyncWin = {
+		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, ctxAsync)
+	};
+	const asyncView = new FoldersView(asyncWin, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
+	await asyncView.loadViewState();
+	await asyncView.readConfig();
+	for (const folder of initial.data.folders) {
+		assert.equal(asyncView.state.collapsed.has(`folder:${folder.id}`), true, `Expected async folder:${folder.id} to be collapsed by default`);
+	}
+	asyncView.expandFolder('root');
+	assert.equal(asyncView.state.collapsed.has('folder:root'), false);
+	const added = await asyncView.postAction('add-folder', {id: 'fresh', name: 'Fresh', parentId: null});
+	assert.equal(added.success, true);
+	assert.equal(asyncView.state.collapsed.has('folder:root'), false);
+	assert.equal(asyncView.state.collapsed.has('folder:fresh'), true);
+	asyncView.dispose();
+	const ctxSaved = {activeWindowIds: ['A0:103'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:103'};
+	runtime.request({body: {collapsed: ['folder:two']}, method: 'SET_VIEW_STATE'}, ctxSaved);
+	const savedWin = {
+		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, ctxSaved),
+		__FOLDERS_REVISION__: added.revision,
+		__PROJECT_FOLDERS_DATA__: added.data
+	};
+	const savedView = new FoldersView(savedWin, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
+	await savedView.loadViewState();
+	await savedView.readConfig();
+	assert.deepEqual([...savedView.state.collapsed], ['folder:two']);
+	savedView.dispose();
+});

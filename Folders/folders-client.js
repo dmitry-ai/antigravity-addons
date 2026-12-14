@@ -523,7 +523,7 @@ class FoldersView {
 		const initialData = options.data || win?.__PROJECT_FOLDERS_DATA__;
 		this.data = initialData || {folders: [], projectFolderMap: {}};
 		this.state = {
-			projects: [], projectRevision: '', collapsed: new Set(), rows: [], knownProjects: new Set(),
+			projects: [], projectRevision: '', collapsed: new Set(), rows: [], knownFolders: new Set(), knownProjects: new Set(),
 			summaries: options.summaries || win?.__PROJECT_FOLDERS_VIEW__?.state?.summaries || new Map(),
 			errors: new Map(win?.__FOLDERS_CONFIG_ERROR__ ? [['action', win.__FOLDERS_CONFIG_ERROR__]] : []),
 			revision: initialData ? win?.__FOLDERS_REVISION__ || '' : '',
@@ -607,6 +607,22 @@ class FoldersView {
 				}
 			}
 		}, true);
+	}
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+	/**
+	 * @used-by {@link FoldersView#loadViewState}
+	 * @used-by {@link FoldersView#notifyUpdate}
+	 */
+	collapseUnseenFolders() {
+		if (!this.state.savedView) {
+			const folders = Array.isArray(this.data?.folders) ? this.data.folders : [];
+			for (const folder of folders) {
+				if (folder?.id && !this.state.knownFolders.has(folder.id)) {
+					this.state.collapsed.add(`folder:${folder.id}`);
+				}
+			}
+			this.state.knownFolders = new Set(folders.filter(folder => folder?.id).map(folder => folder.id));
+		}
 	}
 	/**
 	 * @used-by {@link import('./folder-picker.test.js')}
@@ -794,12 +810,14 @@ class FoldersView {
 		return /^\/(?:artifact|s|settings-standalone|terminal-standalone)(?:\/|$)/.test(this.win?.location?.pathname || '');
 	}
 	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
 	/**
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	async loadViewState() {
 		await this.storage.loadViewState();
+		this.collapseUnseenFolders();
 	}
 	/**
 	 * @used-by {@link FoldersView#start}
@@ -829,6 +847,7 @@ class FoldersView {
 	nativeSidebarPending() {
 		return this.mountDeadline > Date.now() && ((!this.doc.querySelector('[role="navigation"]') && !this.doc.querySelector('.agy-shell')) || !!this.doc.querySelector('[role="navigation"] [data-testid="sidebar-list-skeleton"]'));
 	}
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
 	/**
 	 * @used-by {@link FoldersView#constructor}
 	 * @used-by {@link createReadConfig}
@@ -838,6 +857,7 @@ class FoldersView {
 	 */
 	notifyUpdate(newData, revision = '') {
 		this.storage.applyUpdate(this, newData, revision);
+		this.collapseUnseenFolders();
 	}
 	/**
 	 * @used-by {@link FolderTreeRenderer#reveal}

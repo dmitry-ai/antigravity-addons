@@ -45,6 +45,11 @@ test('A real browser mounts the independent tree on unrelated vendor markup and 
 	// https://github.com/dmitry-ai/antigravity-addons/issues/44
 	assert.deepEqual(report.antigravityGlobals, []);
 	assert.deepEqual(fixture.errors, []);
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+	assert.equal(await fixture.page.locator('[data-folders-row="folder:root"]').getAttribute('aria-expanded'), 'false');
+	assert.equal(await fixture.page.locator('[data-folders-row="folder:other"]').getAttribute('aria-expanded'), 'false');
+	assert.equal(await fixture.page.locator('[data-folders-row="folder:child"]').count(), 0);
+	assert.equal(await fixture.page.locator('[data-folders-row="project:p1"]').count(), 0);
 	const geometry = await fixture.page.locator('.fg-row').evaluateAll(rows => rows.slice(0, 5).map(el => {
 		const box = el.getBoundingClientRect();
 		return {y: box.y, height: box.height};
@@ -201,6 +206,9 @@ test('The conversation rename UI keeps its ID, native route, project name, live 
 	};
 	const fixture = await openFixture({data, projects, summaries: {c1: summary}, context});
 	await fixture.page.waitForFunction(() => 'ready' === window.__PROJECT_FOLDERS_STATUS__?.state);
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+	await fixture.page.locator('[data-folders-row="folder:root"] .fg-toggle').click();
+	await fixture.page.locator('[data-folders-row="folder:child"] .fg-toggle').click();
 	await fixture.page.locator('[data-folders-row="project:p1"] .fg-toggle').click();
 	await fixture.page.getByRole('button', {name: /Before rename/}).click({button: 'right'});
 	await fixture.page.getByRole('menuitem', {name: 'Rename…', exact: true}).click();

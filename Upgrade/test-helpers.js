@@ -86,6 +86,7 @@ class MockBaseWindow extends EventEmitter {
 	 * @used-by {@link import('./main-debugger-bridge.js').installMainDebuggerBridge}
 	 */
 	getTitle() { return this.title; }
+	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
 	/**
 	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#hasProject)
 	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#validateProjects)
@@ -107,6 +108,7 @@ class MockBaseWindow extends EventEmitter {
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderProjectRow}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderRow}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#reveal}
+	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#collapseUnseenFolders}
 	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#getFolder}
 	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#handleProjects}
 	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#addFolder}
