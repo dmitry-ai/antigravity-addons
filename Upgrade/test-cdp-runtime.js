@@ -839,7 +839,8 @@ test('Companion handleRequest passes host-verified windowId, profileId, endpoint
 	runtime.connections.set(connA2.id, connA2);
 	runtime.connections.set(connB1.id, connB1);
 	await runtime.handleRequest(connA1, {executionContextId: 11, name: '__antigravityToolsCall', payload: JSON.stringify({id: 1, message: {method: 'GET_VIEW_STATE'}, tool: 'folders'})});
-	await runtime.handleRequest(connB1, {executionContextId: 21, name: '__antigravityToolsCall', payload: JSON.stringify({id: 2, message: {body: {collapsed: ['folder:x']}, method: 'SET_VIEW_STATE'}, tool: 'folders'})});
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
+	await runtime.handleRequest(connB1, {executionContextId: 21, name: '__antigravityToolsCall', payload: JSON.stringify({id: 2, message: {body: {expanded: ['folder:x']}, method: 'SET_VIEW_STATE'}, tool: 'folders'})});
 	assert.equal(seen.length, 2);
 	assert.equal(seen[0].caller.windowId, 'A0:8');
 	assert.equal(seen[0].caller.profileId, 'A0');

@@ -245,7 +245,8 @@ test('FolderStorageClient, FolderTreeRenderer, narrowed MutationObserver, and fo
 			if ('GET' === message.method) {
 				getCount++;
 			}
-			return 'GET_VIEW_STATE' === message.method ? {schemaVersion: 1} : {schemaVersion: 2, revision: 'r1', data: {folders, projectFolderMap: {}}};
+			// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
+			return 'GET_VIEW_STATE' === message.method ? {schemaVersion: 3} : {schemaVersion: 2, revision: 'r1', data: {folders, projectFolderMap: {}}};
 		}
 	};
 	const view = new FoldersView(win, {

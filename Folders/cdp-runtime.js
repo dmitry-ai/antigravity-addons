@@ -21,11 +21,12 @@ const inspectExpression = "window.__PROJECT_FOLDERS_VIEW__?.inspect()||{state:'m
 // 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 const MAX_INACTIVE_PER_PROFILE = 8;
 class FolderViewStateStore {
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
 	 * @used-by {@link createFoldersRuntime}
 	 */
 	constructor(filename) {
-		Object.assign(this, {filename: path.resolve(filename), legacyCollapsed: null});
+		Object.assign(this, {filename: path.resolve(filename)});
 	}
 	/**
 	 * @used-by {@link FolderViewStateStore#load}
@@ -50,34 +51,25 @@ class FolderViewStateStore {
 	 * @used-by {@link createFoldersRuntime}
 	 */
 	load(caller = {}) {
-		let r = {schemaVersion: 1};
+		let r = {schemaVersion: 3};
 		const ctx = this.normalizeCaller(caller);
 		const state = this.readState();
 		const existing = state.instances[ctx.windowId];
 		if (existing && existing.profileId === ctx.profileId) {
 			if (ctx.endpoint && existing.endpoint && existing.endpoint !== ctx.endpoint) {
-				state.instances[ctx.windowId] = {collapsed: [...existing.collapsed], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+				state.instances[ctx.windowId] = {expanded: [...existing.expanded], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
 				this.writeState(state);
 			}
-			r = {collapsed: [...existing.collapsed], schemaVersion: 1};
+			r = {expanded: [...existing.expanded], schemaVersion: 3};
 		}
 		else {
 			const reclaimKey = this.findReclaimableKey(state.instances, ctx);
 			if (reclaimKey) {
 				const reclaimed = state.instances[reclaimKey];
 				delete state.instances[reclaimKey];
-				state.instances[ctx.windowId] = {collapsed: [...reclaimed.collapsed], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+				state.instances[ctx.windowId] = {expanded: [...reclaimed.expanded], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
 				this.writeState(state);
-				r = {collapsed: [...reclaimed.collapsed], schemaVersion: 1};
-			}
-			else if (this.legacyCollapsed) {
-				const collapsed = [...this.legacyCollapsed];
-				state.instances[ctx.windowId] = {collapsed, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
-				this.writeState(state);
-				if (0 === ctx.activeWindowIds.size || [...ctx.activeWindowIds].every(id => Boolean(state.instances[id]))) {
-					this.legacyCollapsed = null;
-				}
-				r = {collapsed, schemaVersion: 1};
+				r = {expanded: [...reclaimed.expanded], schemaVersion: 3};
 			}
 		}
 		return r;
@@ -111,11 +103,11 @@ class FolderViewStateStore {
 	readState() {
 		const raw = readJsonSafe(this.filename);
 		const instances = {};
-		if (2 === raw?.schemaVersion && raw.instances && 'object' === typeof raw.instances && !Array.isArray(raw.instances)) {
+		if (3 === raw?.schemaVersion && raw.instances && 'object' === typeof raw.instances && !Array.isArray(raw.instances)) {
 			for (const [key, entry] of Object.entries(raw.instances)) {
-				if (entry && 'object' === typeof entry && Array.isArray(entry.collapsed) && entry.collapsed.every(item => 'string' === typeof item)) {
+				if (entry && 'object' === typeof entry && Array.isArray(entry.expanded) && entry.expanded.every(item => 'string' === typeof item)) {
 					instances[key] = {
-						collapsed: [...entry.collapsed],
+						expanded: [...entry.expanded],
 						endpoint: 'string' === typeof entry.endpoint && entry.endpoint ? entry.endpoint : null,
 						profileId: 'string' === typeof entry.profileId && entry.profileId ? entry.profileId : 'default',
 						updatedAt: 'string' === typeof entry.updatedAt ? entry.updatedAt : ''
@@ -123,28 +115,22 @@ class FolderViewStateStore {
 				}
 			}
 		}
-		else if (1 === raw?.schemaVersion && Array.isArray(raw.collapsed) && raw.collapsed.every(item => 'string' === typeof item) && !this.legacyCollapsed) {
-			this.legacyCollapsed = [...raw.collapsed];
-		}
-		return {instances, schemaVersion: 2};
+		return {instances, schemaVersion: 3};
 	}
 	/**
 	 * @used-by {@link createFoldersRuntime}
 	 */
-	save(caller = {}, collapsed) {
-		if (!Array.isArray(collapsed) || collapsed.some(key => 'string' !== typeof key)) {
+	save(caller = {}, expanded) {
+		if (!Array.isArray(expanded) || expanded.some(key => 'string' !== typeof key)) {
 			throw Error('Invalid folder view state');
 		}
 		const ctx = this.normalizeCaller(caller);
 		const state = this.readState();
-		const nextCollapsed = [...collapsed];
-		state.instances[ctx.windowId] = {collapsed: nextCollapsed, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+		const nextExpanded = [...expanded];
+		state.instances[ctx.windowId] = {expanded: nextExpanded, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
 		this.pruneInactive(state.instances, ctx);
 		this.writeState(state);
-		if (this.legacyCollapsed && (0 === ctx.activeWindowIds.size || [...ctx.activeWindowIds].every(id => Boolean(state.instances[id])))) {
-			this.legacyCollapsed = null;
-		}
-		return {collapsed: nextCollapsed, schemaVersion: 1};
+		return {expanded: nextExpanded, schemaVersion: 3};
 	}
 	/**
 	 * @used-by {@link FolderViewStateStore#load}
@@ -334,7 +320,7 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 					: result;
 			}
 			else if ('SET_VIEW_STATE' === message.method) {
-				r = viewStore.save(caller, message.body?.collapsed);
+				r = viewStore.save(caller, message.body?.expanded);
 			}
 			else {
 				throw Error('Unknown Folders storage request');

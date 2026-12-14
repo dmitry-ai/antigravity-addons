@@ -87,6 +87,7 @@ class MockBaseWindow extends EventEmitter {
 	 */
 	getTitle() { return this.title; }
 	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
 	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#hasProject)
 	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#validateProjects)
@@ -103,14 +104,11 @@ class MockBaseWindow extends EventEmitter {
 	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#openConversationMenu}
 	 * @used-by {@link import('../Folders/folder-menu.js').folderPickerModel}
 	 * @used-by {@link import('../Folders/folder-picker.test.js')}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderStorageClient#loadViewState}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderConversationRow}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderProjectRow}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderRow}
 	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#reveal}
-	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#collapseUnseenFolders}
 	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#getFolder}
-	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#handleProjects}
 	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#addFolder}
 	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#assignProject}
 	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#findFolder}

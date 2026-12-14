@@ -79,22 +79,17 @@ class FolderStorageClient {
 			view.schedule();
 		}
 	}
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
 	 * @used-by {@link FoldersView#loadViewState}
 	 */
 	async loadViewState() {
 		const saved = 'function' === typeof this.win?.__ANTIGRAVITY_TOOLS_REQUEST__ ? await this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {method: 'GET_VIEW_STATE'}) : {};
-		if (undefined === saved?.collapsed) {
-			for (const project of this.state.projects) {
-				this.state.collapsed.add(`project:${project.id}`);
-			}
-		}
-		else {
-			if (!Array.isArray(saved.collapsed) || saved.collapsed.some(key => 'string' !== typeof key)) {
+		if (undefined !== saved?.expanded) {
+			if (!Array.isArray(saved.expanded) || saved.expanded.some(key => 'string' !== typeof key)) {
 				throw Error('Invalid saved folder view state');
 			}
-			this.state.collapsed = new Set(saved.collapsed);
-			this.state.savedView = true;
+			this.state.expanded = new Set(saved.expanded);
 		}
 		this.ready = true;
 		this.onStatus('view-state', null);
@@ -104,7 +99,7 @@ class FolderStorageClient {
 	 */
 	persistViewState() {
 		if (this.ready && 'function' === typeof this.win?.__ANTIGRAVITY_TOOLS_REQUEST__) {
-			this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {method: 'SET_VIEW_STATE', body: {collapsed: [...this.state.collapsed]}}).catch(error => this.onStatus('view-state', error.message));
+			this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {method: 'SET_VIEW_STATE', body: {expanded: [...this.state.expanded]}}).catch(error => this.onStatus('view-state', error.message));
 		}
 	}
 	// 2026-10-28
@@ -339,7 +334,7 @@ class FolderTreeRenderer {
 					const appearance = v.win.getComputedStyle(v.root);
 					v.rowHeight = parseFloat(appearance.getPropertyValue('--antigravity-tree-row-height')) || 16;
 					v.state.rows = v.model.buildRows({
-						data: v.data, projects: v.state.projects, summaries: v.state.summaries, collapsed: v.state.collapsed,
+						data: v.data, projects: v.state.projects, summaries: v.state.summaries, expanded: v.state.expanded,
 						hideOutsideProject: '1' === appearance.getPropertyValue('--antigravity-hide-outside-project').trim(),
 						hideStandaloneConversations: '1' === appearance.getPropertyValue('--antigravity-hide-standalone-conversations').trim()
 					});
@@ -448,9 +443,9 @@ class FolderTreeRenderer {
 	reveal(projectId, folderId) {
 		const v = this.view;
 		for (let folder = v.getFolder(folderId); folder; folder = v.getFolder(folder.parentId)) {
-			v.state.collapsed.delete(`folder:${folder.id}`);
+			v.state.expanded.add(`folder:${folder.id}`);
 		}
-		v.state.collapsed.delete(`project:${projectId}`);
+		v.state.expanded.add(`project:${projectId}`);
 		v.persist();
 		this.render();
 		const index = v.state.rows.findIndex(row => `project:${projectId}` === row.key);
@@ -523,11 +518,11 @@ class FoldersView {
 		const initialData = options.data || win?.__PROJECT_FOLDERS_DATA__;
 		this.data = initialData || {folders: [], projectFolderMap: {}};
 		this.state = {
-			projects: [], projectRevision: '', collapsed: new Set(), rows: [], knownFolders: new Set(), knownProjects: new Set(),
+			projects: [], projectRevision: '', expanded: new Set(), rows: [],
 			summaries: options.summaries || win?.__PROJECT_FOLDERS_VIEW__?.state?.summaries || new Map(),
 			errors: new Map(win?.__FOLDERS_CONFIG_ERROR__ ? [['action', win.__FOLDERS_CONFIG_ERROR__]] : []),
 			revision: initialData ? win?.__FOLDERS_REVISION__ || '' : '',
-			ready: false, haveConfig: false, haveProjects: false, haveSummaries: false, savedView: false
+			ready: false, haveConfig: false, haveProjects: false, haveSummaries: false
 		};
 		Object.assign(this, {
 			hoveredFolderId: null, lastHoveredFolderId: null, lastHoveredFolderTime: 0,
@@ -607,22 +602,6 @@ class FoldersView {
 				}
 			}
 		}, true);
-	}
-	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
-	/**
-	 * @used-by {@link FoldersView#loadViewState}
-	 * @used-by {@link FoldersView#notifyUpdate}
-	 */
-	collapseUnseenFolders() {
-		if (!this.state.savedView) {
-			const folders = Array.isArray(this.data?.folders) ? this.data.folders : [];
-			for (const folder of folders) {
-				if (folder?.id && !this.state.knownFolders.has(folder.id)) {
-					this.state.collapsed.add(`folder:${folder.id}`);
-				}
-			}
-			this.state.knownFolders = new Set(folders.filter(folder => folder?.id).map(folder => folder.id));
-		}
 	}
 	/**
 	 * @used-by {@link import('./folder-picker.test.js')}
@@ -727,7 +706,8 @@ class FoldersView {
 	 * @used-by {@link import('./folder-drag.js').SidebarDragController#executeDrop}
 	 */
 	expandFolder(folderId) {
-		if (folderId && this.state.collapsed.delete(`folder:${folderId}`)) {
+		if (folderId && !this.state.expanded.has(`folder:${folderId}`)) {
+			this.state.expanded.add(`folder:${folderId}`);
 			this.persist();
 			this.render();
 		}
@@ -761,14 +741,6 @@ class FoldersView {
 	 * @used-by {@link import('./folder-picker.test.js')}
 	 */
 	handleProjects(projects) {
-		if (!this.state.savedView) {
-			for (const project of projects) {
-				if (!this.state.knownProjects.has(project.id)) {
-					this.state.collapsed.add(`project:${project.id}`);
-				}
-			}
-		}
-		this.state.knownProjects = new Set(projects.map(project => project.id));
 		this.state.haveProjects = true;
 		if (projects !== this.state.projects) {
 			const revision = JSON.stringify(projects);
@@ -791,7 +763,7 @@ class FoldersView {
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	inspect() {
-		return {...this.win?.__PROJECT_FOLDERS_STATUS__, rowCount: this.state.rows.length, renderedRows: this.canvas?.children.length || 0, collapsed: [...this.state.collapsed]};
+		return {...this.win?.__PROJECT_FOLDERS_STATUS__, rowCount: this.state.rows.length, renderedRows: this.canvas?.children.length || 0, expanded: [...this.state.expanded]};
 	}
 	/**
 	 * @used-by {@link FoldersView#mount}
@@ -810,14 +782,13 @@ class FoldersView {
 		return /^\/(?:artifact|s|settings-standalone|terminal-standalone)(?:\/|$)/.test(this.win?.location?.pathname || '');
 	}
 	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
-	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	async loadViewState() {
 		await this.storage.loadViewState();
-		this.collapseUnseenFolders();
 	}
 	/**
 	 * @used-by {@link FoldersView#start}
@@ -847,7 +818,6 @@ class FoldersView {
 	nativeSidebarPending() {
 		return this.mountDeadline > Date.now() && ((!this.doc.querySelector('[role="navigation"]') && !this.doc.querySelector('.agy-shell')) || !!this.doc.querySelector('[role="navigation"] [data-testid="sidebar-list-skeleton"]'));
 	}
-	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
 	/**
 	 * @used-by {@link FoldersView#constructor}
 	 * @used-by {@link createReadConfig}
@@ -857,7 +827,6 @@ class FoldersView {
 	 */
 	notifyUpdate(newData, revision = '') {
 		this.storage.applyUpdate(this, newData, revision);
-		this.collapseUnseenFolders();
 	}
 	/**
 	 * @used-by {@link FolderTreeRenderer#reveal}
@@ -983,7 +952,7 @@ class FoldersView {
 	 * @used-by {@link FolderTreeRenderer#toggleNativeMode}
 	 */
 	toggle(row) {
-		this.state.collapsed.has(row.key) ? this.state.collapsed.delete(row.key) : this.state.collapsed.add(row.key);
+		this.state.expanded.has(row.key) ? this.state.expanded.delete(row.key) : this.state.expanded.add(row.key);
 		this.persist();
 		this.render();
 	}

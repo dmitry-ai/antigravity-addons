@@ -119,13 +119,16 @@ class FolderActionDispatcher {
 // "Extract FolderRowBuilder, FolderActionDispatcher, and FoldersCliManager ES6 classes in Folders/folders-model.js and folders-manager.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/42
 class FolderRowBuilder {
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
 	 * @used-by {@link buildRows}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
-	constructor({collapsed = new Set(), data, hideOutsideProject = false, hideStandaloneConversations = false, projects, summaries = new Map()}) {
+	constructor({collapsed = new Set(), data, expanded = null, hideOutsideProject = false, hideStandaloneConversations = false, projects, summaries = new Map()}) {
 		Object.assign(this, {
-			data, projects, summaries, collapsed, hideOutsideProject, hideStandaloneConversations,
+			data, projects, summaries, collapsed,
+			expanded: expanded instanceof Set ? expanded : Array.isArray(expanded) ? new Set(expanded) : null,
+			hideOutsideProject, hideStandaloneConversations,
 			ids: null, children: null, assigned: new Map(), conversations: new Map(), pinned: [],
 			projectIds: new Set(), archivedProjectIds: new Set(), activeProjects: new Set(), activeFolders: new Set(), rows: []
 		});
@@ -184,7 +187,7 @@ class FolderRowBuilder {
 	appendProjectRows(folderId, depth) {
 		for (const project of this.assigned.get(folderId) || []) {
 			const key = `project:${project.id}`;
-			const expanded = !this.collapsed.has(key);
+			const expanded = this.isExpanded(key);
 			this.rows.push({kind: 'project', key, id: project.id, folderId, depth, name: project.name || project.id, expanded, running: this.activeProjects.has(project.id), project});
 			if (expanded) {
 				this.appendConversationRows(project.id, folderId, depth + 1);
@@ -271,6 +274,14 @@ class FolderRowBuilder {
 			}
 		}
 	}
+	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
+	/**
+	 * @used-by {@link FolderRowBuilder#appendProjectRows}
+	 * @used-by {@link FolderRowBuilder#visitFolder}
+	 */
+	isExpanded(key) {
+		return this.expanded ? this.expanded.has(key) : !this.collapsed.has(key);
+	}
 	// 2026-10-28
 	// "Implement same-user isolated profile A6 with headless file-based token storage, OAuth callback bridge, window-identity badge icon, and sidebar section filters":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/12
@@ -321,7 +332,7 @@ class FolderRowBuilder {
 	visitFolder(parentId, depth) {
 		for (const folder of this.children.get(parentId) || []) {
 			const key = `folder:${folder.id}`;
-			const expanded = !this.collapsed.has(key);
+			const expanded = this.isExpanded(key);
 			this.rows.push({kind: 'folder', key, id: folder.id, folderId: folder.id, depth, name: folder.name, expanded, running: this.activeFolders.has(folder.id)});
 			if (expanded) {
 				this.visitFolder(folder.id, depth + 1);

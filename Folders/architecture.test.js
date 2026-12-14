@@ -516,17 +516,15 @@ test('FoldersView class methods manage collapsed state, routes, status, reveal, 
 	assert.equal(win.__PROJECT_FOLDERS_STATUS__.state, 'ready');
 	win.location.pathname = '/';
 	view.handleProjects(projects);
-	assert.deepEqual([...view.state.collapsed], ['project:p2', 'project:p1', 'project:p3']);
-	view.state.collapsed.add('folder:root');
-	view.state.collapsed.add('folder:two');
+	assert.deepEqual([...view.state.expanded], []);
 	view.expandFolder('root');
-	assert.equal(view.state.collapsed.has('folder:root'), false);
+	assert.equal(view.state.expanded.has('folder:root'), true);
 	assert.equal(persisted.at(-1).method, 'SET_VIEW_STATE');
-	view.state.rows = model.buildRows({data, projects, summaries: new Map()});
+	view.state.rows = model.buildRows({data, expanded: new Set(['folder:root', 'folder:two']), projects, summaries: new Map()});
 	view.scroll = {scrollTop: 0};
 	view.reveal('p1', 'two');
-	assert.equal(view.state.collapsed.has('folder:two'), false);
-	assert.equal(view.state.collapsed.has('project:p1'), false);
+	assert.equal(view.state.expanded.has('folder:two'), true);
+	assert.equal(view.state.expanded.has('project:p1'), true);
 	assert.ok(0 < view.scroll.scrollTop);
 	view.reportAction('Temporary failure');
 	assert.equal(view.inspect().state, 'error');
@@ -549,9 +547,9 @@ test('Folders runtime persists GET_VIEW_STATE, short-circuits unchanged knownRev
 		broadcast: expr => broadcasts.push(expr)
 	});
 	context.after(() => runtime.dispose());
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}), {schemaVersion: 1});
-	runtime.request({method: 'SET_VIEW_STATE', body: {collapsed: ['folder:root', 'project:p1']}});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}), {schemaVersion: 1, collapsed: ['folder:root', 'project:p1']});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}), {schemaVersion: 3});
+	runtime.request({method: 'SET_VIEW_STATE', body: {expanded: ['folder:root', 'project:p1']}});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}), {schemaVersion: 3, expanded: ['folder:root', 'project:p1']});
 	const fullGet = runtime.request({method: 'GET'});
 	assert.ok(fullGet.revision);
 	assert.ok(fullGet.data);
@@ -573,7 +571,7 @@ test('Folders runtime persists GET_VIEW_STATE, short-circuits unchanged knownRev
 		schedules++;
 	};
 	await view.loadViewState();
-	assert.deepEqual([...view.state.collapsed], ['folder:root', 'project:p1']);
+	assert.deepEqual([...view.state.expanded], ['folder:root', 'project:p1']);
 	await view.readConfig();
 	assert.equal(schedules, 0);
 	const mutated = await view.postAction('rename-folder', {id: 'ten', newName: 'Ten'});
@@ -824,32 +822,32 @@ test('Folders view state is isolated per window instance and profile, survives c
 	const ctxA2 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:11'};
 	const ctxB1 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:2'};
 	const ctxB2 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:11'};
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {schemaVersion: 1});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {schemaVersion: 1});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {schemaVersion: 1});
-	runtime.request({body: {collapsed: ['folder:root']}, method: 'SET_VIEW_STATE'}, ctxA1);
-	runtime.request({body: {collapsed: ['folder:two', 'project:p1']}, method: 'SET_VIEW_STATE'}, ctxA2);
-	runtime.request({body: {collapsed: ['folder:empty']}, method: 'SET_VIEW_STATE'}, ctxB1);
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {schemaVersion: 3});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {schemaVersion: 3});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {schemaVersion: 3});
+	runtime.request({body: {expanded: ['folder:root']}, method: 'SET_VIEW_STATE'}, ctxA1);
+	runtime.request({body: {expanded: ['folder:two', 'project:p1']}, method: 'SET_VIEW_STATE'}, ctxA2);
+	runtime.request({body: {expanded: ['folder:empty']}, method: 'SET_VIEW_STATE'}, ctxB1);
 	assert.equal(broadcasts.some(expr => expr.includes('antigravity-folders-view-state')), false, 'SET_VIEW_STATE must never broadcast collapse state to other windows');
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {collapsed: ['folder:root'], schemaVersion: 1});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {collapsed: ['folder:two', 'project:p1'], schemaVersion: 1});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
-	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB2), {schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {expanded: ['folder:root'], schemaVersion: 3});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {expanded: ['folder:two', 'project:p1'], schemaVersion: 3});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {expanded: ['folder:empty'], schemaVersion: 3});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB2), {schemaVersion: 3});
 	runtime.dispose();
 	const restarted = createFoldersRuntime({broadcast: () => {}, filename, stateRoot: directory});
 	context.after(() => restarted.dispose());
-	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA1), {collapsed: ['folder:root'], schemaVersion: 1});
-	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA2), {collapsed: ['folder:two', 'project:p1'], schemaVersion: 1});
-	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA1), {expanded: ['folder:root'], schemaVersion: 3});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA2), {expanded: ['folder:two', 'project:p1'], schemaVersion: 3});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {expanded: ['folder:empty'], schemaVersion: 3});
 	const a0NewActive = ['A0:1', 'A0:2', 'A0:3', 'A6:2', 'A6:11'];
 	const ctxA1Restart = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:1'};
 	const ctxA2Restart = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:2'};
 	const ctxA3New = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:3'};
 	const reclaimedFirst = restarted.request({method: 'GET_VIEW_STATE'}, ctxA1Restart);
 	const reclaimedSecond = restarted.request({method: 'GET_VIEW_STATE'}, ctxA2Restart);
-	assert.deepEqual([reclaimedFirst.collapsed, reclaimedSecond.collapsed].sort((a, b) => a[0].localeCompare(b[0])), [['folder:root'], ['folder:two', 'project:p1']]);
-	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA3New), {schemaVersion: 1});
-	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
+	assert.deepEqual([reclaimedFirst.expanded, reclaimedSecond.expanded].sort((a, b) => a[0].localeCompare(b[0])), [['folder:root'], ['folder:two', 'project:p1']]);
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA3New), {schemaVersion: 3});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {expanded: ['folder:empty'], schemaVersion: 3});
 	restarted.dispose();
 	const legacyDir = createTempDir(context, 'antigravity-legacy-view-');
 	fs.writeFileSync(path.join(legacyDir, 'folders-view.json'), JSON.stringify({collapsed: ['folder:root', 'project:p1'], schemaVersion: 1}));
@@ -857,12 +855,12 @@ test('Folders view state is isolated per window instance and profile, survives c
 	context.after(() => migrated.dispose());
 	const legA = {activeWindowIds: ['A0:8', 'A6:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:8'};
 	const legB = {activeWindowIds: ['A0:8', 'A6:2'], endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:2'};
-	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
-	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
-	migrated.request({body: {collapsed: ['folder:ten']}, method: 'SET_VIEW_STATE'}, legA);
-	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {collapsed: ['folder:ten'], schemaVersion: 1});
-	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
-	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, {activeWindowIds: ['A0:8', 'A0:20', 'A6:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:20'}), {schemaVersion: 1});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {schemaVersion: 3});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {schemaVersion: 3});
+	migrated.request({body: {expanded: ['folder:ten']}, method: 'SET_VIEW_STATE'}, legA);
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {expanded: ['folder:ten'], schemaVersion: 3});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {schemaVersion: 3});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, {activeWindowIds: ['A0:8', 'A0:20', 'A6:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:20'}), {schemaVersion: 3});
 	const listeners = new Map();
 	const win = {
 		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => migrated.request(message, legA),
@@ -871,10 +869,11 @@ test('Folders view state is isolated per window instance and profile, survives c
 	const view = new FoldersView(win, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
 	await view.loadViewState();
 	assert.equal(listeners.has('antigravity-folders-view-state'), false, 'FoldersView must not listen to global cross-window collapse broadcasts');
-	assert.deepEqual([...view.state.collapsed], ['folder:ten']);
+	assert.deepEqual([...view.state.expanded], ['folder:ten']);
 	view.dispose();
 });
 // 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
+// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 test('New instances without saved view state collapse all folders by default across preloaded and async config updates while preserving user expansions', async context => {
 	const {directory, filename} = scratch(context);
 	const runtime = createFoldersRuntime({
@@ -894,13 +893,8 @@ test('New instances without saved view state collapse all folders by default acr
 	await preloadedView.loadViewState();
 	await preloadedView.readConfig();
 	preloadedView.handleProjects(projects);
-	for (const folder of initial.data.folders) {
-		assert.equal(preloadedView.state.collapsed.has(`folder:${folder.id}`), true, `Expected folder:${folder.id} to be collapsed by default`);
-	}
-	for (const project of projects) {
-		assert.equal(preloadedView.state.collapsed.has(`project:${project.id}`), true, `Expected project:${project.id} to be collapsed by default`);
-	}
-	const rows = model.buildRows({collapsed: preloadedView.state.collapsed, data: preloadedView.data, projects: preloadedView.state.projects, summaries: new Map()});
+	assert.deepEqual([...preloadedView.state.expanded], []);
+	const rows = model.buildRows({data: preloadedView.data, expanded: preloadedView.state.expanded, projects: preloadedView.state.projects, summaries: new Map()});
 	assert.deepEqual(rows.map(row => row.key), ['folder:empty', 'folder:root', 'project:p3']);
 	assert.equal(rows.every(row => false === row.expanded), true);
 	preloadedView.dispose();
@@ -911,18 +905,16 @@ test('New instances without saved view state collapse all folders by default acr
 	const asyncView = new FoldersView(asyncWin, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
 	await asyncView.loadViewState();
 	await asyncView.readConfig();
-	for (const folder of initial.data.folders) {
-		assert.equal(asyncView.state.collapsed.has(`folder:${folder.id}`), true, `Expected async folder:${folder.id} to be collapsed by default`);
-	}
+	assert.deepEqual([...asyncView.state.expanded], []);
 	asyncView.expandFolder('root');
-	assert.equal(asyncView.state.collapsed.has('folder:root'), false);
+	assert.equal(asyncView.state.expanded.has('folder:root'), true);
 	const added = await asyncView.postAction('add-folder', {id: 'fresh', name: 'Fresh', parentId: null});
 	assert.equal(added.success, true);
-	assert.equal(asyncView.state.collapsed.has('folder:root'), false);
-	assert.equal(asyncView.state.collapsed.has('folder:fresh'), true);
+	assert.equal(asyncView.state.expanded.has('folder:root'), true);
+	assert.equal(asyncView.state.expanded.has('folder:fresh'), false);
 	asyncView.dispose();
 	const ctxSaved = {activeWindowIds: ['A0:103'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:103'};
-	runtime.request({body: {collapsed: ['folder:two']}, method: 'SET_VIEW_STATE'}, ctxSaved);
+	runtime.request({body: {expanded: ['folder:two']}, method: 'SET_VIEW_STATE'}, ctxSaved);
 	const savedWin = {
 		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, ctxSaved),
 		__FOLDERS_REVISION__: added.revision,
@@ -931,6 +923,42 @@ test('New instances without saved view state collapse all folders by default acr
 	const savedView = new FoldersView(savedWin, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
 	await savedView.loadViewState();
 	await savedView.readConfig();
-	assert.deepEqual([...savedView.state.collapsed], ['folder:two']);
+	assert.deepEqual([...savedView.state.expanded], ['folder:two']);
 	savedView.dispose();
+});
+// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
+test('Schema v3 expanded whitelist resets legacy v2 collapsed blacklists and keeps new folders and projects collapsed by default', async context => {
+	const {directory, filename} = scratch(context);
+	fs.writeFileSync(path.join(directory, 'folders-view.json'), JSON.stringify({
+		instances: {
+			'A0:2': {
+				collapsed: ['folder:ten', 'project:p2'],
+				endpoint: 'ws://127.0.0.1:10001/a0',
+				profileId: 'A0',
+				updatedAt: '2026-12-14T09:00:00.000Z'
+			}
+		},
+		schemaVersion: 2
+	}));
+	const runtime = createFoldersRuntime({broadcast: () => {}, filename, stateRoot: directory});
+	context.after(() => runtime.dispose());
+	const ctxA2 = {activeWindowIds: ['A0:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:2'};
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {schemaVersion: 3});
+	const win = {__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, ctxA2)};
+	const view = new FoldersView(win, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
+	await view.loadViewState();
+	await view.readConfig();
+	view.handleProjects(projects);
+	assert.deepEqual([...view.state.expanded], []);
+	const initialRows = model.buildRows({data: view.data, expanded: view.state.expanded, projects: view.state.projects, summaries: new Map()});
+	assert.deepEqual(initialRows.map(row => row.key), ['folder:empty', 'folder:root', 'project:p3']);
+	assert.equal(initialRows.every(row => false === row.expanded), true);
+	view.expandFolder('root');
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {expanded: ['folder:root'], schemaVersion: 3});
+	await view.postAction('add-folder', {id: 'fresh', name: 'Fresh', parentId: null});
+	view.handleProjects([...projects, {id: 'p4', name: 'Project 4'}]);
+	const afterRows = model.buildRows({data: view.data, expanded: view.state.expanded, projects: view.state.projects, summaries: new Map()});
+	assert.deepEqual(afterRows.map(row => row.key), ['folder:empty', 'folder:fresh', 'folder:root', 'folder:two', 'folder:ten', 'project:p4', 'project:p3']);
+	assert.deepEqual(afterRows.filter(row => row.expanded).map(row => row.key), ['folder:root']);
+	view.dispose();
 });

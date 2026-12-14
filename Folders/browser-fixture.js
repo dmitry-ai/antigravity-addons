@@ -257,12 +257,12 @@ const openFixture = async ({
 				if ('folders' !== tool) {
 					throw Error('Unknown fixture tool');
 				}
+				// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 				if ('GET_VIEW_STATE' === message.method) {
-					r = fixture.viewState || {schemaVersion: 1};
+					r = fixture.viewState || {schemaVersion: 3};
 				}
 				else if ('SET_VIEW_STATE' === message.method) {
-					fixture.viewState = {schemaVersion: 1, ...message.body};
-					window.dispatchEvent(new CustomEvent('antigravity-folders-view-state', {detail: fixture.viewState}));
+					fixture.viewState = {schemaVersion: 3, ...message.body};
 					r = fixture.viewState;
 				}
 				else {
