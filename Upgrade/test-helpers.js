@@ -4,7 +4,6 @@
 const assert = require('node:assert/strict');
 const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const {ConnectSummaryStream} = require('../Folders/antigravity-adapter');
 class FakeCDP {
@@ -358,6 +357,7 @@ const createMockDocument = () => {
 	const doc = {activeElement: null, body, createElement: makeNode, documentElement, querySelector: selector => documentElement.querySelector(selector), querySelectorAll: selector => documentElement.querySelectorAll(selector)};
 	return doc;
 };
+// 2026-12-14 "Default resolveStateRoot and createTempDir to Upgrade/state instead of APPDATA/TEMP": https://github.com/dmitry-ai/antigravity-addons/issues/90
 /**
  * @used-by {@link import('../Folders/architecture.test.js')}
  * @used-by {@link import('../Folders/architecture.test.js')} (scratch)
@@ -374,7 +374,8 @@ const createMockDocument = () => {
  * @used-by {@link import('./test-registry.js')} (fixture)
  */
 const createTempDir = (context, prefix = 'antigravity-test-') => {
-	const parent = path.resolve(os.tmpdir());
+	const parent = path.resolve(__dirname, 'state', 'test-tmp');
+	fs.mkdirSync(parent, {recursive: true});
 	const r = fs.mkdtempSync(path.join(parent, prefix));
 	context.after(() => {
 		assert.ok(path.resolve(r).startsWith(parent + path.sep));

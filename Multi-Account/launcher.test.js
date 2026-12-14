@@ -841,7 +841,8 @@ test('Pre-spawn profile preparation failures write ERROR to launcher.log and exi
 		updated: new Date().toISOString()
 	}));
 	const readLiveSnapshot = () => {
-		const liveDir = process.env.APPDATA ? path.join(process.env.APPDATA, 'AntigravityTools') : '';
+		// 2026-12-14 "Default resolveStateRoot and createTempDir to Upgrade/state instead of APPDATA/TEMP": https://github.com/dmitry-ai/antigravity-addons/issues/90
+		const liveDir = path.resolve(__dirname, '../Upgrade/state');
 		const readPart = name => {
 			let out = null;
 			const target = liveDir ? path.join(liveDir, name) : '';

@@ -11,6 +11,7 @@ const {discoverEndpoints} = require('./profile-endpoints');
 // "Replace ASAR/AST patching with external CDP companion daemon, standalone virtualized Folders tree, and LanguageServer RPC adapter for Antigravity 2.27.0+":
 // https://github.com/dmitry-ai/antigravity-addons/issues/10
 // 2026-11-26 "Isolate launcher test state and block worktree companion hijacking": https://github.com/dmitry-ai/antigravity-addons/issues/74
+// 2026-12-14 "Default resolveStateRoot and createTempDir to Upgrade/state instead of APPDATA/TEMP": https://github.com/dmitry-ai/antigravity-addons/issues/90
 /**
  * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./runtime-control.js').ensureRunning}
@@ -19,7 +20,7 @@ const {discoverEndpoints} = require('./profile-endpoints');
  */
 const resolveStateRoot = (env = process.env) => {
 	const explicit = String(env?.ANTIGRAVITY_TOOLS_STATE_DIR || '').trim();
-	return explicit ? path.resolve(explicit) : path.join(env?.APPDATA || path.join(__dirname, 'state'), 'AntigravityTools');
+	return explicit ? path.resolve(explicit) : path.join(__dirname, 'state');
 };
 const stateRoot = resolveStateRoot();
 const binding = '__antigravityToolsCall';
