@@ -819,3 +819,36 @@ test('resolveStateRoot honors ANTIGRAVITY_TOOLS_STATE_DIR and runtime-control re
 	assert.equal(spawns.length, 1);
 	assert.equal(spawns[0].options?.env?.ANTIGRAVITY_TOOLS_STATE_DIR, path.resolve(customState));
 });
+// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+test('Companion handleRequest passes host-verified windowId, profileId, endpoint, and activeWindowIds context to module request handlers', async context => {
+	const runtime = new Companion({root: fixture(context)});
+	const seen = [];
+	runtime.modules.set('folders', {
+		request: (message, caller) => {
+			seen.push({caller, message});
+			return {ok: true, windowId: caller?.windowId || null};
+		}
+	});
+	const cdpA1 = new FakeCDP();
+	const cdpA2 = new FakeCDP();
+	const cdpB1 = new FakeCDP();
+	const connA1 = {cdp: cdpA1, contextId: 11, endpoint: 'ws://127.0.0.1:10001/a0', id: 'A0:8', profileId: 'A0', shell: true};
+	const connA2 = {cdp: cdpA2, contextId: 12, endpoint: 'ws://127.0.0.1:10001/a0', id: 'A0:11', profileId: 'A0', shell: true};
+	const connB1 = {cdp: cdpB1, contextId: 21, endpoint: 'ws://127.0.0.1:10006/a6', id: 'A6:2', profileId: 'A6', shell: true};
+	runtime.connections.set(connA1.id, connA1);
+	runtime.connections.set(connA2.id, connA2);
+	runtime.connections.set(connB1.id, connB1);
+	await runtime.handleRequest(connA1, {executionContextId: 11, name: '__antigravityToolsCall', payload: JSON.stringify({id: 1, message: {method: 'GET_VIEW_STATE'}, tool: 'folders'})});
+	await runtime.handleRequest(connB1, {executionContextId: 21, name: '__antigravityToolsCall', payload: JSON.stringify({id: 2, message: {body: {collapsed: ['folder:x']}, method: 'SET_VIEW_STATE'}, tool: 'folders'})});
+	assert.equal(seen.length, 2);
+	assert.equal(seen[0].caller.windowId, 'A0:8');
+	assert.equal(seen[0].caller.profileId, 'A0');
+	assert.equal(seen[0].caller.endpoint, 'ws://127.0.0.1:10001/a0');
+	assert.deepEqual([...seen[0].caller.activeWindowIds].sort(), ['A0:11', 'A0:8', 'A6:2']);
+	assert.equal(seen[1].caller.windowId, 'A6:2');
+	assert.equal(seen[1].caller.profileId, 'A6');
+	assert.equal(seen[1].caller.endpoint, 'ws://127.0.0.1:10006/a6');
+	assert.match(cdpA1.expressions[0], /A0:8/);
+	assert.match(cdpB1.expressions[0], /A6:2/);
+	await runtime.dispose();
+});

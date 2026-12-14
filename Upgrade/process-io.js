@@ -31,9 +31,10 @@ const isPidAlive = pid => {
 	}
 	return r;
 };
+// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 /**
  * @used-by {@link import('../Folders/cdp-runtime.js')}
- * @used-by {@link import('../Folders/cdp-runtime.js')} (createFoldersRuntime)
+ * @used-by {@link import('../Folders/cdp-runtime.js')} (FolderViewStateStore#readState)
  * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
  * @used-by {@link import('../Multi-Account/launcher.js').readChromeShortcut}
  * @used-by {@link import('../Multi-Account/launcher.js')}
@@ -61,9 +62,10 @@ const readJsonSafe = (filename, fileSystem = fs) => {
 	}
 	return r;
 };
+// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 /**
  * @used-by {@link import('../Folders/cdp-runtime.js')}
- * @used-by {@link import('../Folders/cdp-runtime.js')} (createFoldersRuntime)
+ * @used-by {@link import('../Folders/cdp-runtime.js')} (FolderViewStateStore#writeState)
  * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#setEnabled}
  * @used-by {@link import('../Folders/folders-manager.js').persistConfig}
  * @used-by {@link import('../Folders/folders-manager.js')}

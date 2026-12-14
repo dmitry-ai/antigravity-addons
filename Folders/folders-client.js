@@ -8,12 +8,13 @@ const defaultModel = require('./folders-model');
 // "Decompose Folders/folders-client.js into FolderStorageClient, FolderTreeRenderer, and folder-drag.js, narrow MutationObserver, and stop idle polling":
 // https://github.com/dmitry-ai/antigravity-addons/issues/46
 class FolderStorageClient {
+	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 	/**
 	 * @used-by {@link FoldersView#constructor}
 	 * @used-by {@link createReadConfig}
 	 */
-	constructor({model = defaultModel, onActionError = () => {}, onSchedule = () => {}, onStatus = () => {}, onUpdate = () => {}, state, window: win}) {
-		Object.assign(this, {win, model, state, onActionError, onSchedule, onStatus, onUpdate, configPromise: null, ready: false});
+	constructor({model = defaultModel, onActionError = () => {}, onStatus = () => {}, onUpdate = () => {}, state, window: win}) {
+		Object.assign(this, {win, model, state, onActionError, onStatus, onUpdate, configPromise: null, ready: false});
 	}
 	// 2026-11-14
 	// "Fix GET_VIEW_STATE persistence, synchronize Folders revisions, throttle runtime.json writes, and exclude data from runtimeVersion()":
@@ -76,23 +77,6 @@ class FolderStorageClient {
 		}
 		if (!alreadyApplied) {
 			view.schedule();
-		}
-	}
-	/**
-	 * @used-by {@link FoldersView#loadViewState}
-	 */
-	handleViewStateEvent(event) {
-		try {
-			const values = event.detail.collapsed;
-			if (!Array.isArray(values) || values.some(key => 'string' !== typeof key)) {
-				throw Error('Invalid saved folder state');
-			}
-			this.state.collapsed = new Set(values);
-			this.state.savedView = true;
-			this.onSchedule();
-		}
-		catch (error) {
-			this.onStatus('view-state', error.message);
 		}
 	}
 	/**
@@ -554,7 +538,7 @@ class FoldersView {
 			drag: new SidebarDragController(this), menus: new FolderMenuController(this),
 			dialogs: new FolderDialogController(this), renderer: new FolderTreeRenderer(this)
 		});
-		this.storage = new FolderStorageClient({window: win, model: this.model, state: this.state, onActionError: error => this.reportAction(error), onSchedule: () => this.schedule(), onStatus: (channel, error) => this.updateStatus(channel, error), onUpdate: (data, revision) => this.notifyUpdate(data, revision)});
+		this.storage = new FolderStorageClient({window: win, model: this.model, state: this.state, onActionError: error => this.reportAction(error), onStatus: (channel, error) => this.updateStatus(channel, error), onUpdate: (data, revision) => this.notifyUpdate(data, revision)});
 		const ResizeObserverCtor = options.ResizeObserver || win?.ResizeObserver || ('undefined' !== typeof ResizeObserver ? ResizeObserver : null);
 		this.sizing = 'function' === typeof ResizeObserverCtor ? new ResizeObserverCtor(() => this.schedule()) : null;
 		this.adapter = options.adapter || ('function' === typeof win?.fetch ? createAdapter({window: win, model: this.model, onProjects: projects => this.handleProjects(projects), onSummaries: summaries => this.handleSummaries(summaries), onStatus: (channel, error) => this.updateStatus(channel, error)}) : win?.__PROJECT_FOLDERS_VIEW__?.adapter || null);
@@ -809,13 +793,13 @@ class FoldersView {
 	isStandaloneRoute() {
 		return /^\/(?:artifact|s|settings-standalone|terminal-standalone)(?:\/|$)/.test(this.win?.location?.pathname || '');
 	}
+	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 	/**
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	async loadViewState() {
 		await this.storage.loadViewState();
-		this.win?.addEventListener?.('antigravity-folders-view-state', event => this.storage.handleViewStateEvent(event), {signal: this.lifetime.signal});
 	}
 	/**
 	 * @used-by {@link FoldersView#start}

@@ -298,7 +298,13 @@ class Companion {
 				if (!runtime?.request) {
 					throw Error('Unknown Tools storage channel');
 				}
-				reply.result = await runtime.request(request.message);
+				// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+				reply.result = await runtime.request(request.message, {
+					activeWindowIds: [...this.connections.keys()],
+					endpoint: connection.endpoint || null,
+					profileId: connection.profileId || 'A0',
+					windowId: connection.id || null
+				});
 			}
 			catch (error) {
 				reply.error = error.message;

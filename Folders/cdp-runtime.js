@@ -18,6 +18,142 @@ const disposeExpression = 'window.__PROJECT_FOLDERS_VIEW__?.dispose();delete win
 // https://github.com/dmitry-ai/antigravity-addons/issues/46
 const filenames = ['folders-model.js', 'antigravity-adapter.js', 'folder-menu.js', 'folder-dialogs.js', 'folder-drag.js', 'folders-client.js'];
 const inspectExpression = "window.__PROJECT_FOLDERS_VIEW__?.inspect()||{state:'missing',reason:'Folders runtime is not attached'}";
+// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+const MAX_INACTIVE_PER_PROFILE = 8;
+class FolderViewStateStore {
+	/**
+	 * @used-by {@link createFoldersRuntime}
+	 */
+	constructor(filename) {
+		Object.assign(this, {filename: path.resolve(filename), legacyCollapsed: null});
+	}
+	/**
+	 * @used-by {@link FolderViewStateStore#load}
+	 */
+	findReclaimableKey(instances, ctx) {
+		let r = null;
+		let latest = -1;
+		if (ctx.endpoint) {
+			for (const [key, entry] of Object.entries(instances)) {
+				if (key !== ctx.windowId && entry.profileId === ctx.profileId && entry.endpoint && entry.endpoint !== ctx.endpoint && !ctx.activeWindowIds.has(key)) {
+					const stamp = Date.parse(entry.updatedAt || '') || 0;
+					if (stamp > latest) {
+						latest = stamp;
+						r = key;
+					}
+				}
+			}
+		}
+		return r;
+	}
+	/**
+	 * @used-by {@link createFoldersRuntime}
+	 */
+	load(caller = {}) {
+		let r = {schemaVersion: 1};
+		const ctx = this.normalizeCaller(caller);
+		const state = this.readState();
+		const existing = state.instances[ctx.windowId];
+		if (existing && existing.profileId === ctx.profileId) {
+			if (ctx.endpoint && existing.endpoint && existing.endpoint !== ctx.endpoint) {
+				state.instances[ctx.windowId] = {collapsed: [...existing.collapsed], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+				this.writeState(state);
+			}
+			r = {collapsed: [...existing.collapsed], schemaVersion: 1};
+		}
+		else {
+			const reclaimKey = this.findReclaimableKey(state.instances, ctx);
+			if (reclaimKey) {
+				const reclaimed = state.instances[reclaimKey];
+				delete state.instances[reclaimKey];
+				state.instances[ctx.windowId] = {collapsed: [...reclaimed.collapsed], endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+				this.writeState(state);
+				r = {collapsed: [...reclaimed.collapsed], schemaVersion: 1};
+			}
+			else if (this.legacyCollapsed) {
+				const collapsed = [...this.legacyCollapsed];
+				state.instances[ctx.windowId] = {collapsed, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+				this.writeState(state);
+				if (0 === ctx.activeWindowIds.size || [...ctx.activeWindowIds].every(id => Boolean(state.instances[id]))) {
+					this.legacyCollapsed = null;
+				}
+				r = {collapsed, schemaVersion: 1};
+			}
+		}
+		return r;
+	}
+	/**
+	 * @used-by {@link FolderViewStateStore#load}
+	 * @used-by {@link FolderViewStateStore#save}
+	 */
+	normalizeCaller(caller = {}) {
+		const windowId = 'string' === typeof caller?.windowId && caller.windowId ? caller.windowId : 'default';
+		const profileId = 'string' === typeof caller?.profileId && caller.profileId ? caller.profileId : 'default';
+		const endpoint = 'string' === typeof caller?.endpoint && caller.endpoint ? caller.endpoint : null;
+		const activeWindowIds = new Set(Array.isArray(caller?.activeWindowIds) ? caller.activeWindowIds.filter(id => 'string' === typeof id && id) : []);
+		return {activeWindowIds, endpoint, profileId, windowId};
+	}
+	/**
+	 * @used-by {@link FolderViewStateStore#save}
+	 */
+	pruneInactive(instances, ctx) {
+		const inactive = Object.entries(instances)
+			.filter(([key, entry]) => key !== ctx.windowId && entry.profileId === ctx.profileId && !ctx.activeWindowIds.has(key))
+			.sort((a, b) => (Date.parse(b[1].updatedAt || '') || 0) - (Date.parse(a[1].updatedAt || '') || 0));
+		for (const [key] of inactive.slice(MAX_INACTIVE_PER_PROFILE)) {
+			delete instances[key];
+		}
+	}
+	/**
+	 * @used-by {@link FolderViewStateStore#load}
+	 * @used-by {@link FolderViewStateStore#save}
+	 */
+	readState() {
+		const raw = readJsonSafe(this.filename);
+		const instances = {};
+		if (2 === raw?.schemaVersion && raw.instances && 'object' === typeof raw.instances && !Array.isArray(raw.instances)) {
+			for (const [key, entry] of Object.entries(raw.instances)) {
+				if (entry && 'object' === typeof entry && Array.isArray(entry.collapsed) && entry.collapsed.every(item => 'string' === typeof item)) {
+					instances[key] = {
+						collapsed: [...entry.collapsed],
+						endpoint: 'string' === typeof entry.endpoint && entry.endpoint ? entry.endpoint : null,
+						profileId: 'string' === typeof entry.profileId && entry.profileId ? entry.profileId : 'default',
+						updatedAt: 'string' === typeof entry.updatedAt ? entry.updatedAt : ''
+					};
+				}
+			}
+		}
+		else if (1 === raw?.schemaVersion && Array.isArray(raw.collapsed) && raw.collapsed.every(item => 'string' === typeof item) && !this.legacyCollapsed) {
+			this.legacyCollapsed = [...raw.collapsed];
+		}
+		return {instances, schemaVersion: 2};
+	}
+	/**
+	 * @used-by {@link createFoldersRuntime}
+	 */
+	save(caller = {}, collapsed) {
+		if (!Array.isArray(collapsed) || collapsed.some(key => 'string' !== typeof key)) {
+			throw Error('Invalid folder view state');
+		}
+		const ctx = this.normalizeCaller(caller);
+		const state = this.readState();
+		const nextCollapsed = [...collapsed];
+		state.instances[ctx.windowId] = {collapsed: nextCollapsed, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
+		this.pruneInactive(state.instances, ctx);
+		this.writeState(state);
+		if (this.legacyCollapsed && (0 === ctx.activeWindowIds.size || [...ctx.activeWindowIds].every(id => Boolean(state.instances[id])))) {
+			this.legacyCollapsed = null;
+		}
+		return {collapsed: nextCollapsed, schemaVersion: 1};
+	}
+	/**
+	 * @used-by {@link FolderViewStateStore#load}
+	 * @used-by {@link FolderViewStateStore#save}
+	 */
+	writeState(state) {
+		writeFileAtomic(this.filename, JSON.stringify(state));
+	}
+}
 // 2026-11-14
 // "Unify Folders domain validation, tree traversal helpers, store checks, and CLI listing/mutations around folders-model.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/31
@@ -146,7 +282,8 @@ class FoldersStore extends EventEmitter {
  */
 const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folders.json'), invalidate, report, stateRoot = path.join(__dirname, 'state')}) => {
 	const store = new FoldersStore(filename);
-	const viewFile = path.join(stateRoot, 'folders-view.json');
+	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+	const viewStore = new FolderViewStateStore(path.join(stateRoot, 'folders-view.json'));
 	// 2026-11-13
 	// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/25
@@ -178,10 +315,11 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 		// 2026-11-14
 		// "Fix GET_VIEW_STATE persistence, synchronize Folders revisions, throttle runtime.json writes, and exclude data from runtimeVersion()":
 		// https://github.com/dmitry-ai/antigravity-addons/issues/38
-		request(message) {
+		// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+		request(message, caller) {
 			let r;
 			if ('GET_VIEW_STATE' === message.method) {
-				r = readJsonSafe(viewFile) || {schemaVersion: 1};
+				r = viewStore.load(caller);
 			}
 			else if ('POST' === message.method) {
 				r = store.dispatch(message.body);
@@ -196,14 +334,7 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 					: result;
 			}
 			else if ('SET_VIEW_STATE' === message.method) {
-				const collapsed = message.body?.collapsed;
-				if (!Array.isArray(collapsed) || collapsed.some(key => 'string' !== typeof key)) {
-					throw Error('Invalid folder view state');
-				}
-				const data = {schemaVersion: 1, collapsed};
-				writeFileAtomic(viewFile, JSON.stringify(data));
-				broadcast(`window.dispatchEvent(new CustomEvent('antigravity-folders-view-state',{detail:${JSON.stringify(data)}}))`);
-				r = data;
+				r = viewStore.save(caller, message.body?.collapsed);
 			}
 			else {
 				throw Error('Unknown Folders storage request');
@@ -261,5 +392,5 @@ const reportExpression = message => `window.__PROJECT_FOLDERS_VIEW__?.reportActi
  * @used-by {@link import('./cdp-runtime.js')}
  */
 const styleSheet = () => fs.readFileSync(path.join(__dirname, 'folders-view.css'), 'utf8');
-Object.assign(createFoldersRuntime, {FoldersStore, disposeExpression, filenames, inspectExpression, rendererSource, reportExpression, styleSheet});
+Object.assign(createFoldersRuntime, {FolderViewStateStore, FoldersStore, disposeExpression, filenames, inspectExpression, rendererSource, reportExpression, styleSheet});
 module.exports = createFoldersRuntime;

@@ -809,3 +809,68 @@ test('Creation errors cannot be mistaken for an unrelated project with the same 
 		adapter.dispose();
 	}
 });
+// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+test('Folders view state is isolated per window instance and profile, survives companion and same-profile restarts, and migrates legacy v1 without cross-window broadcasts', async context => {
+	const {directory, filename} = scratch(context);
+	const broadcasts = [];
+	const runtime = createFoldersRuntime({
+		broadcast: expr => broadcasts.push(expr),
+		filename,
+		stateRoot: directory
+	});
+	context.after(() => runtime.dispose());
+	const active = ['A0:8', 'A0:11', 'A6:2', 'A6:11'];
+	const ctxA1 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:8'};
+	const ctxA2 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:11'};
+	const ctxB1 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:2'};
+	const ctxB2 = {activeWindowIds: active, endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:11'};
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {schemaVersion: 1});
+	runtime.request({body: {collapsed: ['folder:root']}, method: 'SET_VIEW_STATE'}, ctxA1);
+	runtime.request({body: {collapsed: ['folder:two', 'project:p1']}, method: 'SET_VIEW_STATE'}, ctxA2);
+	runtime.request({body: {collapsed: ['folder:empty']}, method: 'SET_VIEW_STATE'}, ctxB1);
+	assert.equal(broadcasts.some(expr => expr.includes('antigravity-folders-view-state')), false, 'SET_VIEW_STATE must never broadcast collapse state to other windows');
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA1), {collapsed: ['folder:root'], schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxA2), {collapsed: ['folder:two', 'project:p1'], schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
+	assert.deepEqual(runtime.request({method: 'GET_VIEW_STATE'}, ctxB2), {schemaVersion: 1});
+	runtime.dispose();
+	const restarted = createFoldersRuntime({broadcast: () => {}, filename, stateRoot: directory});
+	context.after(() => restarted.dispose());
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA1), {collapsed: ['folder:root'], schemaVersion: 1});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA2), {collapsed: ['folder:two', 'project:p1'], schemaVersion: 1});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
+	const a0NewActive = ['A0:1', 'A0:2', 'A0:3', 'A6:2', 'A6:11'];
+	const ctxA1Restart = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:1'};
+	const ctxA2Restart = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:2'};
+	const ctxA3New = {activeWindowIds: a0NewActive, endpoint: 'ws://127.0.0.1:20001/a0-next', profileId: 'A0', windowId: 'A0:3'};
+	const reclaimedFirst = restarted.request({method: 'GET_VIEW_STATE'}, ctxA1Restart);
+	const reclaimedSecond = restarted.request({method: 'GET_VIEW_STATE'}, ctxA2Restart);
+	assert.deepEqual([reclaimedFirst.collapsed, reclaimedSecond.collapsed].sort((a, b) => a[0].localeCompare(b[0])), [['folder:root'], ['folder:two', 'project:p1']]);
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxA3New), {schemaVersion: 1});
+	assert.deepEqual(restarted.request({method: 'GET_VIEW_STATE'}, ctxB1), {collapsed: ['folder:empty'], schemaVersion: 1});
+	restarted.dispose();
+	const legacyDir = createTempDir(context, 'antigravity-legacy-view-');
+	fs.writeFileSync(path.join(legacyDir, 'folders-view.json'), JSON.stringify({collapsed: ['folder:root', 'project:p1'], schemaVersion: 1}));
+	const migrated = createFoldersRuntime({broadcast: () => {}, filename, stateRoot: legacyDir});
+	context.after(() => migrated.dispose());
+	const legA = {activeWindowIds: ['A0:8', 'A6:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:8'};
+	const legB = {activeWindowIds: ['A0:8', 'A6:2'], endpoint: 'ws://127.0.0.1:10006/a6', profileId: 'A6', windowId: 'A6:2'};
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
+	migrated.request({body: {collapsed: ['folder:ten']}, method: 'SET_VIEW_STATE'}, legA);
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legA), {collapsed: ['folder:ten'], schemaVersion: 1});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, legB), {collapsed: ['folder:root', 'project:p1'], schemaVersion: 1});
+	assert.deepEqual(migrated.request({method: 'GET_VIEW_STATE'}, {activeWindowIds: ['A0:8', 'A0:20', 'A6:2'], endpoint: 'ws://127.0.0.1:10001/a0', profileId: 'A0', windowId: 'A0:20'}), {schemaVersion: 1});
+	const listeners = new Map();
+	const win = {
+		__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => migrated.request(message, legA),
+		addEventListener: (type, fn) => listeners.set(type, fn)
+	};
+	const view = new FoldersView(win, {adapter: {dispose() {}, selection: () => ({})}, document: createMockDocument(), model});
+	await view.loadViewState();
+	assert.equal(listeners.has('antigravity-folders-view-state'), false, 'FoldersView must not listen to global cross-window collapse broadcasts');
+	assert.deepEqual([...view.state.collapsed], ['folder:ten']);
+	view.dispose();
+});
