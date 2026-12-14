@@ -36,12 +36,10 @@ class ProfileRepository {
 		}
 		return this.upsert(entry);
 	}
+	// 2026-12-14 "Sync @used-by JSDoc in Multi-Account/profile-manager.js to unblock XREF-GATE": https://github.com/dmitry-ai/antigravity-addons/issues/86
 	/**
-	 * @used-by {@link ProfileProvisioner#add}
-	 * @used-by {@link ProfileProvisioner#list}
 	 * @used-by {@link ProfileRepository#add}
 	 * @used-by {@link ProfileRepository#upsert}
-	 * @used-by {@link import('./profile-manager.js')}
 	 * @used-by {@link import('./profile-manager.test.js')}
 	 */
 	load() {
