@@ -4,7 +4,8 @@ const path = require('node:path');
 const cp = require('node:child_process');
 // 2026-11-26 "Isolate launcher test state and block worktree companion hijacking": https://github.com/dmitry-ai/antigravity-addons/issues/74
 const {resolveStateRoot, runtimeVersion} = require('./cdp-companion');
-const {isPidAlive, readJsonSafe, writeFileAtomic} = require('./process-io');
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {isPidAlive, readJsonSafe, resolvePwsh, writeFileAtomic} = require('./process-io');
 // 2026-11-26 "Isolate launcher test state and block worktree companion hijacking": https://github.com/dmitry-ai/antigravity-addons/issues/74
 /**
  * @used-by {@link ensureRunning}
@@ -136,7 +137,7 @@ const installStartup = () => {
 	if ('win32' !== process.platform) {
 		throw Error('This setup is for Windows');
 	}
-	const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+	const powershell = resolvePwsh();
 	return cp.execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'install-startup.ps1'), '-NodePath', process.execPath], {encoding: 'utf8', windowsHide: true, timeout: 10000}).trim();
 };
 // 2026-10-28

@@ -1,4 +1,6 @@
 // 2026-10-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {resolvePwsh} = require('./process-io');
 const registry = require('./registry');
 const control = require('./runtime-control');
 const {inspectRuntime} = require('./runtime-health');
@@ -20,7 +22,7 @@ const run = async (options = {}) => {
 			await control.stopRuntime();
 			const cp = require('node:child_process');
 			const path = require('node:path');
-			cp.execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'install-startup.ps1'), '-Remove', '-NodePath', process.execPath], {windowsHide: true});
+			cp.execFileSync(resolvePwsh(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'install-startup.ps1'), '-Remove', '-NodePath', process.execPath], {windowsHide: true});
 			log('Background Tools loader stopped and removed from startup. Antigravity was not terminated.');
 			r = {status: 'stopped'};
 			break result;

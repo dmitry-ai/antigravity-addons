@@ -22,9 +22,11 @@ $antigravityIcon = Join-Path $env:LOCALAPPDATA 'Programs\antigravity\Antigravity
 # "Write UTF-16 IShellLinkW shortcuts in Multi-Account and Upgrade PowerShell installers":
 # https://github.com/dmitry-ai/antigravity-addons/issues/64
 $iconLocation = if (Test-Path -LiteralPath $antigravityIcon) { $antigravityIcon + ',0' } else { '' }
+# 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+$pwshPath = Resolve-PwshPath
 Save-UnicodeShortcut `
 	-ShortcutPath $shortcutPath `
-	-TargetPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') `
+	-TargetPath $pwshPath `
 	-Arguments ('-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $PSScriptRoot 'run-upgrade.ps1') + '"') `
 	-WorkingDirectory $PSScriptRoot `
 	-Description 'Restore Antigravity tools after update' `

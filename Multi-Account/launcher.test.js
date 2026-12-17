@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {EventEmitter} = require('node:events');
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {resolvePwsh} = require('../Upgrade/process-io');
 const {MockBaseWindow, createElectronHarness, createTempDir} = require('../Upgrade/test-helpers');
 const {activateExisting, buildBootstrapExpression, childEnvironment, prepareProfile, spawnOptions} = require('./launcher');
 const {readProfiles} = require('./profiles');
@@ -893,7 +895,8 @@ test('Save-UnicodeShortcut writes UTF-16 IShellLinkW .lnk files preserving â°/â
 	fs.writeFileSync(vbsPath, '');
 	const lnkPath = path.join(root, 'A6.lnk');
 	const helperPath = path.resolve(__dirname, '../Upgrade/shortcut.ps1');
-	const psExe = path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
+	// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+	const psExe = resolvePwsh();
 	const script = [
 		'[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)',
 		'. $env:TEST_SHORTCUT_HELPER',
@@ -1176,4 +1179,63 @@ test('OAuthBridge reports configured profileId dynamically, launchers require ex
 	});
 	processes.spawn('C:/installed/language_server.exe', ['--standalone'], {env: {}});
 	assert.equal(bridgeOpts[0]?.profileId, 'A5');
+});
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+test('resolvePwsh prefers Program Files PowerShell 7 and repo contains zero legacy powershell.exe references', () => {
+	const found = resolvePwsh({existsSync: candidate => candidate.replace(/\\/g, '/').endsWith('/PowerShell/7/pwsh.exe')});
+	assert.match(found.replace(/\\/g, '/'), /\/PowerShell\/7\/pwsh\.exe$/);
+	assert.equal(resolvePwsh({existsSync: () => false}), 'pwsh');
+	const repoRoot = path.resolve(__dirname, '..');
+	const files = cp.execFileSync('git', ['-C', repoRoot, '--no-optional-locks', 'ls-files'], {encoding: 'utf8'}).trim().split(/\r?\n/).filter(Boolean);
+	const forbidden = /WindowsPowerShell\\v1\.0|powershell\.exe/i;
+	const hits = [];
+	for (const rel of files) {
+		if ('Multi-Account/launcher.test.js' === rel || rel.endsWith('.ico') || rel.endsWith('.exe')) {
+			continue;
+		}
+		const code = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/).filter(line => !/^\s*(?:\/\/|#|')/.test(line)).join('\n');
+		if (forbidden.test(code)) {
+			hits.push(rel);
+		}
+	}
+	assert.deepEqual(hits, []);
+});
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+test('resolvePwsh honors env override, Resolve-PwshPath handles unset ProgramFiles, and forward-slash legacy paths are absent', () => {
+	const custom = resolvePwsh({existsSync: p => 'D:\\PF\\PowerShell\\7\\pwsh.exe' === p.replace(/\//g, '\\')}, {ProgramFiles: 'D:\\PF'});
+	assert.equal(custom.replace(/\//g, '\\'), 'D:\\PF\\PowerShell\\7\\pwsh.exe');
+	assert.equal(resolvePwsh({existsSync: () => false}, {ProgramFiles: ''}), 'pwsh');
+	const helperPath = path.resolve(__dirname, '../Upgrade/shortcut.ps1');
+	if ('win32' === process.platform) {
+		const res = cp.spawnSync(resolvePwsh(), ['-NoProfile', '-NonInteractive', '-Command', 'Remove-Item Env:ProgramFiles -ErrorAction SilentlyContinue; . $env:TEST_SHORTCUT_HELPER; Resolve-PwshPath'], {
+			encoding: 'utf8',
+			timeout: 15000,
+			env: {...process.env, TEST_SHORTCUT_HELPER: helperPath}
+		});
+		assert.equal(res.status, 0, res.stderr);
+		assert.match(res.stdout.trim().toLowerCase(), /pwsh\.exe$/);
+	}
+	const repoRoot = path.resolve(__dirname, '..');
+	const files = cp.execFileSync('git', ['-C', repoRoot, '--no-optional-locks', 'ls-files'], {encoding: 'utf8'}).trim().split(/\r?\n/).filter(Boolean);
+	const forbidden = /WindowsPowerShell[\\/]v1\.0|powershell\.exe/i;
+	const hits = [];
+	for (const rel of files) {
+		if (rel.endsWith('.ico') || rel.endsWith('.exe')) {
+			continue;
+		}
+		const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/);
+		for (let i = 0; i < lines.length; i++) {
+			const ln = lines[i];
+			if (/^\s*(?:\/\/|#|')/.test(ln)) {
+				continue;
+			}
+			if ('Multi-Account/launcher.test.js' === rel && /forbidden\s*=|doesNotMatch|^\s*test\(/.test(ln)) {
+				continue;
+			}
+			if (forbidden.test(ln)) {
+				hits.push(`${rel}:${i + 1}`);
+			}
+		}
+	}
+	assert.deepEqual(hits, []);
 });

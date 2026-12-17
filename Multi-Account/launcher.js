@@ -3,13 +3,13 @@ const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {CDP, openTargetSession} = require('../Upgrade/cdp-client');
-const {readJsonSafe} = require('../Upgrade/process-io');
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {readJsonSafe, resolvePwsh} = require('../Upgrade/process-io');
 const {probeProfileEndpoint} = require('../Upgrade/profile-endpoints');
 const {readProfiles} = require('./profiles');
 const {ensureSharedSkills} = require('./skills-manifest');
 const {appendLauncherLog, isLockfileHeld} = require('./update-state');
 const mainBootstrapPath = path.join(__dirname, 'main-bootstrap.js');
-const powershell = path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
 // 2026-10-28
 // "Implement same-user isolated profile A6 with headless file-based token storage, OAuth callback bridge, window-identity badge icon, and sidebar section filters":
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
@@ -320,7 +320,7 @@ const readChromeShortcut = (profile, options = {}) => {
 	const fileSystem = options.fs || fs;
 	const readShortcut = options.readShortcut || (() => {
 		const script = "$p=Join-Path ([Environment]::GetFolderPath('Desktop')) '" + profile.chromeShortcut + ".lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); @{executable=$s.TargetPath;command=$s.Arguments}|ConvertTo-Json -Compress";
-		return JSON.parse(cp.execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {encoding: 'utf8', windowsHide: true}).replace(/^\uFEFF/, ''));
+		return JSON.parse(cp.execFileSync(resolvePwsh(fileSystem), ['-NoProfile', '-NonInteractive', '-Command', script], {encoding: 'utf8', windowsHide: true}).replace(/^\uFEFF/, ''));
 	});
 	const shortcut = readShortcut(profile);
 	if (!shortcut?.executable || !fileSystem.existsSync(shortcut.executable) || 'chrome.exe' !== path.basename(shortcut.executable).toLowerCase()) {

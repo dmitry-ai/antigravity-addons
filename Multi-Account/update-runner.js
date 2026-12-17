@@ -3,9 +3,9 @@ const cp = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {isPidAlive} = require('../Upgrade/process-io');
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {isPidAlive, resolvePwsh} = require('../Upgrade/process-io');
 const {activeSiblingProfiles, appendGuardLog, clearDeferredManifest, readDeferredManifest, writeDeferredManifest} = require('./update-state');
-const powershell = path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
 // 2026-11-14
 // "Break Upgrade and Multi-Account circular dependency, replace bootstrap.toString() with require, and split update-guard.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
@@ -191,7 +191,7 @@ const repairShortcuts = ({codeRoot = __dirname, cp: processes = cp, fs: fileSyst
 	const script = path.join(codeRoot, 'install.ps1');
 	if (fileSystem.existsSync(script) && 'function' === typeof processes?.execFileSync) {
 		try {
-			processes.execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
+			processes.execFileSync(resolvePwsh(fileSystem), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
 				encoding: 'utf8',
 				windowsHide: true
 			});

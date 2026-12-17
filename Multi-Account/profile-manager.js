@@ -4,12 +4,12 @@
 const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const {writeFileAtomic} = require('../Upgrade/process-io');
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+const {resolvePwsh, writeFileAtomic} = require('../Upgrade/process-io');
 const {readProfiles, validateProfilesConfig} = require('../Upgrade/profiles');
 const {isLinkedWorktree} = require('../Upgrade/runtime-control');
 const {prepareProfile, readChromeShortcut} = require('./launcher');
 const {configFile} = require('./profiles');
-const powershell = path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
 /**
  * @used-by {@link ProfileProvisioner#add}
  * @used-by {@link ProfileRepository#save}
@@ -129,7 +129,7 @@ class ProfileProvisioner {
 				this.runInstall({checkoutDir: this.checkoutDir, profile: resolved});
 			}
 			else {
-				cp.execFileSync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.checkoutDir, 'install.ps1')], {encoding: 'utf8', windowsHide: true});
+				cp.execFileSync(resolvePwsh(this.repository?.fs || fs), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(this.checkoutDir, 'install.ps1')], {encoding: 'utf8', windowsHide: true});
 			}
 			installed = true;
 		}

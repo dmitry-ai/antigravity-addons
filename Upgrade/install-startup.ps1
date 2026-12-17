@@ -24,9 +24,11 @@ else {
 	# 2026-11-20
 	# "Write UTF-16 IShellLinkW shortcuts in Multi-Account and Upgrade PowerShell installers":
 	# https://github.com/dmitry-ai/antigravity-addons/issues/64
+	# 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+	$pwshPath = Resolve-PwshPath
 	Save-UnicodeShortcut `
 		-ShortcutPath $shortcutPath `
-		-TargetPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') `
+		-TargetPath $pwshPath `
 		-Arguments ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $PSScriptRoot 'run-companion.ps1') + '" -NodePath "' + $NodePath + '"') `
 		-WorkingDirectory $PSScriptRoot `
 		-WindowStyle 7 `

@@ -140,4 +140,23 @@ const isLockfileHeld = (userDataDir, fileSystem = fs) => {
 	}
 	return r;
 };
-module.exports = {isLockfileHeld, isPidAlive, readJsonSafe, writeFileAtomic};
+// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+/**
+ * @used-by {@link import('../Multi-Account/launcher.js').readChromeShortcut}
+ * @used-by {@link import('../Multi-Account/launcher.js')}
+ * @used-by {@link import('../Multi-Account/launcher.test.js')}
+ * @used-by {@link import('../Multi-Account/profile-manager.js').ProfileProvisioner#add}
+ * @used-by {@link import('../Multi-Account/profile-manager.js')}
+ * @used-by {@link import('../Multi-Account/update-runner.js').repairShortcuts}
+ * @used-by {@link import('../Multi-Account/update-runner.js')}
+ * @used-by {@link import('./process-io.js')}
+ * @used-by {@link import('./runtime-control.js').installStartup}
+ * @used-by {@link import('./runtime-control.js')}
+ * @used-by {@link import('./upgrade-runtime.js').run}
+ * @used-by {@link import('./upgrade-runtime.js')}
+ */
+const resolvePwsh = (fileSystem = fs, env = process.env) => {
+	const primary = path.join(env?.ProgramFiles || 'C:\\Program Files', 'PowerShell', '7', 'pwsh.exe');
+	return fileSystem.existsSync(primary) ? primary : 'pwsh';
+};
+module.exports = {isLockfileHeld, isPidAlive, readJsonSafe, resolvePwsh, writeFileAtomic};

@@ -130,3 +130,13 @@ function Read-UnicodeShortcut {
 		WindowStyle = [int]$fields[5]
 	}
 }
+
+# 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+function Resolve-PwshPath {
+	$programFiles = if ($env:ProgramFiles) { $env:ProgramFiles } else { 'C:\Program Files' }
+	$primary = Join-Path $programFiles 'PowerShell\7\pwsh.exe'
+	if (Test-Path -LiteralPath $primary) {
+		return $primary
+	}
+	return (Get-Command pwsh -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+}
