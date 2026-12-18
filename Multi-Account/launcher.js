@@ -99,21 +99,59 @@ const activateExisting = async (profile, options = {}) => {
  * @uses {@link import('./main-bootstrap.js').bootstrap}
  */
 const buildBootstrapExpression = settings => `require(${JSON.stringify(mainBootstrapPath)}).bootstrap(require,${JSON.stringify(settings)})`;
+// 2026-12-18 "Refresh Windows Path from registry and guarantee PowerShell 7 in Multi-Account launcher": https://github.com/dmitry-ai/antigravity-addons/issues/92
+/**
+ * @used-by {@link childEnvironment}
+ */
+const refreshWindowsPath = (r, original, realHome, options = {}) => {
+	const vars = {};
+	for (const [k, v] of Object.entries(original)) {
+		if ('string' === typeof v) {
+			vars[k.toLowerCase()] = v;
+		}
+	}
+	if (realHome) {
+		vars.userprofile = realHome;
+	}
+	const run = options.execFileSync || cp.execFileSync;
+	const regKeys = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment'];
+	const regRaw = regKeys.map(key => {
+		try {
+			return run('reg.exe', ['query', key, '/v', 'Path'], {encoding: 'utf8', windowsHide: true, timeout: 5000}).match(/^\s*Path\s+REG_(?:EXPAND_)?SZ\s+(.*)$/im)?.[1]?.trim() || '';
+		}
+		catch {
+			return '';
+		}
+	}).filter(Boolean).join(';').replace(/%([^%]+)%/g, (all, name) => vars[name.toLowerCase()] ?? all);
+	const pwsh = (options.resolvePwsh || resolvePwsh)(fs, original);
+	const pwshDir = path.isAbsolute(pwsh) ? path.dirname(pwsh) : '';
+	const origRaw = Object.keys(r).filter(k => /^path$/i.test(k)).map(k => {
+		const val = r[k];
+		delete r[k];
+		return val;
+	}).filter(Boolean).join(';');
+	const seen = new Set();
+	r.Path = `${regRaw};${pwshDir};${origRaw}`.split(';').map(s => s.trim()).filter(s => s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())).join(';');
+};
 // 2026-10-16
 // "Distinguish background agy-node.cmd sidecar (ELECTRON_RUN_AS_NODE=1) from GUI processes in Upg during Antigravity 2.24.0 upgrade":
 // https://github.com/dmitry-ai/antigravity-addons/issues/7
+// 2026-12-18 "Refresh Windows Path from registry and guarantee PowerShell 7 in Multi-Account launcher": https://github.com/dmitry-ai/antigravity-addons/issues/92
 /**
  * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link spawnOptions}
  */
-const childEnvironment = (profile, original = process.env) => {
+const childEnvironment = (profile, original = process.env, options = {}) => {
 	const realHome = original.ANTIGRAVITY_ORIGINAL_USERPROFILE || original.USERPROFILE;
 	const r = {...original};
 	for (const key of Object.keys(r)) {
 		if (/^(USERPROFILE|ELECTRON_RUN_AS_NODE|NODE_OPTIONS)$/i.test(key)) {
 			delete r[key];
 		}
+	}
+	if ('win32' === (options.platform || process.platform) && (options.execFileSync || options.resolvePwsh || options.refreshPath || original === process.env)) {
+		refreshWindowsPath(r, original, realHome, options);
 	}
 	r.USERPROFILE = 'A0' === profile.id ? realHome : profile.homeDir;
 	r.ANTIGRAVITY_ORIGINAL_USERPROFILE = realHome;

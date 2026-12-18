@@ -1239,3 +1239,38 @@ test('resolvePwsh honors env override, Resolve-PwshPath handles unset ProgramFil
 	}
 	assert.deepEqual(hits, []);
 });
+// 2026-12-18 "Refresh Windows Path from registry and guarantee PowerShell 7 in Multi-Account launcher": https://github.com/dmitry-ai/antigravity-addons/issues/92
+test('childEnvironment refreshes Windows Path from HKLM/HKCU registry, expands %VAR% against real home, guarantees pwsh dir, and avoids duplicate Path/PATH keys', () => {
+	const stale = {
+		USERPROFILE: 'C:\\Users\\dfedi',
+		SystemRoot: 'C:\\Windows',
+		LOCALAPPDATA: 'C:\\Users\\dfedi\\AppData\\Local',
+		PATH: 'C:\\Windows\\system32;C:\\CustomSession\\bin'
+	};
+	const regOutputs = {
+		'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment': '\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment\r\n    Path    REG_EXPAND_SZ    %SystemRoot%\\system32;%SystemRoot%\r\n',
+		'HKCU\\Environment': '\r\nHKEY_CURRENT_USER\\Environment\r\n    Path    REG_EXPAND_SZ    %LOCALAPPDATA%\\agy\\bin;%USERPROFILE%\\AppData\\Local\\Microsoft\\WindowsApps\r\n'
+	};
+	const env = childEnvironment({homeDir: 'C:\\Isolated\\A6\\home', id: 'A6'}, stale, {
+		platform: 'win32',
+		resolvePwsh: () => 'C:\\Program Files\\PowerShell\\7\\pwsh.exe',
+		execFileSync: (_cmd, args) => regOutputs[args[1]] || ''
+	});
+	const pathKeys = Object.keys(env).filter(k => /^path$/i.test(k));
+	assert.deepEqual(pathKeys, ['Path']);
+	const parts = env.Path.split(';');
+	assert.equal(parts.includes('C:\\Windows\\system32'), true);
+	assert.equal(parts.filter(p => 'c:\\windows\\system32' === p.toLowerCase()).length, 1);
+	assert.equal(parts.includes('C:\\Users\\dfedi\\AppData\\Local\\agy\\bin'), true);
+	assert.equal(parts.includes('C:\\Users\\dfedi\\AppData\\Local\\Microsoft\\WindowsApps'), true);
+	assert.equal(parts.includes('C:\\Program Files\\PowerShell\\7'), true);
+	assert.equal(parts.includes('C:\\CustomSession\\bin'), true);
+	assert.equal(env.USERPROFILE, 'C:\\Isolated\\A6\\home');
+	assert.equal(env.ANTIGRAVITY_ORIGINAL_USERPROFILE, 'C:\\Users\\dfedi');
+	if ('win32' === process.platform && fs.existsSync('C:\\Program Files\\PowerShell\\7\\pwsh.exe')) {
+		const live = childEnvironment({homeDir: 'C:\\Isolated\\A6\\home', id: 'A6'});
+		const liveKeys = Object.keys(live).filter(k => /^path$/i.test(k));
+		assert.equal(liveKeys.length, 1);
+		assert.ok(live[liveKeys[0]].toLowerCase().includes('powershell\\7'));
+	}
+});
