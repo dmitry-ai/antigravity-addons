@@ -7,15 +7,18 @@ const defaultModel = require('./folders-model');
 // "Convert createAdapter in Folders/antigravity-adapter.js into ConnectSummaryStream and AntigravityAdapter ES6 classes":
 // https://github.com/dmitry-ai/antigravity-addons/issues/36
 class AntigravityAdapter {
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link createAdapter}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
-	constructor({window: win, fetch: request = win.fetch.bind(win), model = defaultModel, onProjects = () => {}, onSummaries = () => {}, onStatus = () => {}}) {
+	constructor({window: win, fetch: explicitFetch, model = defaultModel, onProjects = () => {}, onSummaries = () => {}, onSummaryDelta = () => {}, onStatus = () => {}}) {
 		this.contract = 'antigravity-local-rpc-v2';
 		this.service = '/exa.language_server_pb.LanguageServerService/';
 		this.lifetime = new AbortController();
 		this.summaries = new Map();
+		const request = explicitFetch || ('function' === typeof win?.fetch ? (...args) => win.fetch(...args) : null);
+		const useProxy = true === win?.__FOLDERS_RPC_PROXY__ && 'function' === typeof win?.__ANTIGRAVITY_TOOLS_REQUEST__ && undefined === explicitFetch;
 		Object.assign(this, {
 			cachedIdsKey: null,
 			cachedPolls: 0,
@@ -24,10 +27,12 @@ class AntigravityAdapter {
 			onProjects,
 			onStatus,
 			onSummaries,
+			onSummaryDelta,
 			poll: null,
 			projectsPromise: null,
 			request,
 			stopped: false,
+			useProxy,
 			win
 		});
 		this.stream = new ConnectSummaryStream({
@@ -39,9 +44,32 @@ class AntigravityAdapter {
 				this.summaries = next;
 				onSummaries(next);
 			},
+			onSummaryDelta,
 			request,
 			url: this.service + 'JetboxSubscribeToSummaries'
 		});
+	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+	/**
+	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#emitProfileEvent}
+	 */
+	applyProxyEvent(event) {
+		if (!this.stopped && event && 'object' === typeof event) {
+			if ('projects' === event.type && Array.isArray(event.projects)) {
+				this.cachedProjects = event.projects;
+				this.onProjects(event.projects);
+				this.onStatus('projects', null);
+			}
+			else if ('summary-delta' === event.type && event.message) {
+				this.summaries = this.model.applySummaryUpdate(event.reset ? new Map() : this.summaries, event.message);
+				this.onSummaries(this.summaries);
+				this.onStatus('conversations', null);
+			}
+			else if ('status' === event.type && 'string' === typeof event.channel) {
+				this.onStatus(event.channel, event.error || null);
+			}
+		}
 	}
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
@@ -95,8 +123,10 @@ class AntigravityAdapter {
 			this.cachedProjects = projects;
 			this.cachedPolls = 0;
 		}
-		this.onProjects(projects);
-		this.onStatus('projects', null);
+		if (!this.stopped) {
+			this.onProjects(projects);
+			this.onStatus('projects', null);
+		}
 		return projects;
 	}
 	/**
@@ -158,6 +188,20 @@ class AntigravityAdapter {
 			url.searchParams.delete('settingsSection');
 		});
 	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+	/**
+	 * @used-by {@link AntigravityAdapter#readProjects}
+	 * @used-by {@link AntigravityAdapter#rpc}
+	 * @used-by {@link AntigravityAdapter#syncProxy}
+	 */
+	proxyCredentials() {
+		const csrfToken = this.win?.__APP_CONFIG__?.csrfToken;
+		if ('string' !== typeof csrfToken || !csrfToken) {
+			throw Error('Antigravity API contract: csrfToken is unavailable');
+		}
+		const origin = this.win?.location?.origin || new URL(this.win.location.href).origin;
+		return {csrfToken, origin};
+	}
 	// 2026-11-14
 	// "Consolidate Folders module loader, tree indexer, declarative DOM helper, and CAS store/CLI wrappers":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/44
@@ -171,60 +215,84 @@ class AntigravityAdapter {
 		this.win.history.pushState(null, '', url.pathname + url.search);
 		this.win.dispatchEvent(new this.win.PopStateEvent('popstate', {state: null}));
 	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link AntigravityAdapter#hasProject}
 	 * @used-by {@link AntigravityAdapter#start}
 	 * @used-by {@link import('./architecture.test.js')}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openRenameProject}
 	 */
 	readProjects({force = false} = {}) {
-		if (!this.projectsPromise || force) {
-			const prev = this.projectsPromise;
-			const run = (prev ? prev.catch(() => {}).then(() => this.fetchProjects(true)) : this.fetchProjects(force)).finally(() => {
-				if (run === this.projectsPromise) {
-					this.projectsPromise = null;
+		let r;
+		if (this.useProxy) {
+			const creds = this.proxyCredentials();
+			r = this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {body: {...creds, force: Boolean(force)}, method: 'RPC_READ_PROJECTS'}).then(({projects}) => {
+				if (!this.stopped) {
+					this.cachedProjects = projects;
+					this.onProjects(projects);
+					this.onStatus('projects', null);
 				}
+				return projects;
 			});
-			this.projectsPromise = run;
 		}
-		return this.projectsPromise;
+		else {
+			if (!this.projectsPromise || force) {
+				const prev = this.projectsPromise;
+				const run = (prev ? prev.catch(() => {}).then(() => this.fetchProjects(true)) : this.fetchProjects(force)).finally(() => {
+					if (run === this.projectsPromise) {
+						this.projectsPromise = null;
+					}
+				});
+				this.projectsPromise = run;
+			}
+			r = this.projectsPromise;
+		}
+		return r;
 	}
 	// 2026-12-24 "Surface failing RPC method and multi-window socket pressure in Folders status": https://github.com/dmitry-ai/antigravity-addons/issues/95
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link AntigravityAdapter#createProject}
 	 * @used-by {@link AntigravityAdapter#fetchProjects}
 	 * @used-by {@link AntigravityAdapter#updateConversation}
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openRenameProject}
+	 * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#callRpc}
 	 */
 	async rpc(method, body) {
-		const started = Date.now();
-		const timeout = AbortSignal.timeout(15000);
-		const signal = AbortSignal.any([this.lifetime.signal, timeout]);
 		let result;
-		try {
-			const response = await this.request(this.service + method, {
-				method: 'POST',
-				headers: this.headers('application/json'),
-				body: JSON.stringify(body),
-				signal
-			});
-			if (!response.ok) {
-				throw Error(`${method}: HTTP ${response.status}`);
+		if (this.useProxy) {
+			const creds = this.proxyCredentials();
+			const reply = await this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {body: {...creds, body, method}, method: 'RPC_CALL'});
+			result = reply.result;
+		}
+		else {
+			const started = Date.now();
+			const timeout = AbortSignal.timeout(15000);
+			const signal = AbortSignal.any([this.lifetime.signal, timeout]);
+			try {
+				const response = await this.request(this.service + method, {
+					method: 'POST',
+					headers: this.headers('application/json'),
+					body: JSON.stringify(body),
+					signal
+				});
+				if (!response.ok) {
+					throw Error(`${method}: HTTP ${response.status}`);
+				}
+				result = await response.json();
 			}
-			result = await response.json();
-		}
-		catch (error) {
-			if (!this.lifetime.signal.aborted && ('TimeoutError' === error?.name || timeout.aborted)) {
-				throw Error(`${method}: timed out after ${Date.now() - started}ms`);
+			catch (error) {
+				if (!this.lifetime.signal.aborted && ('TimeoutError' === error?.name || timeout.aborted)) {
+					throw Error(`${method}: timed out after ${Date.now() - started}ms`);
+				}
+				throw error;
 			}
-			throw error;
-		}
-		if (!result || 'object' !== typeof result || Array.isArray(result)) {
-			throw Error(`${method}: invalid response schema`);
-		}
-		if ('CreateProject' === method || 'UpdateProject' === method) {
-			this.cachedProjects = null;
+			if (!result || 'object' !== typeof result || Array.isArray(result)) {
+				throw Error(`${method}: invalid response schema`);
+			}
+			if ('CreateProject' === method || 'UpdateProject' === method) {
+				this.cachedProjects = null;
+			}
 		}
 		return result;
 	}
@@ -241,17 +309,53 @@ class AntigravityAdapter {
 		// https://github.com/dmitry-ai/antigravity-addons/issues/54
 		return {projectId: url.searchParams.get('project') || url.searchParams.get('section'), conversationId: match ? decodeURIComponent(match[1]) : null};
 	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	async start() {
-		await this.readProjects({force: true});
-		void this.stream.watch();
-		this.poll = setInterval(() => {
+		if (this.useProxy) {
+			await this.syncProxy();
+		}
+		else {
+			await this.readProjects({force: true});
+			void this.stream.watch();
+			this.poll = setInterval(() => {
+				if (!this.stopped) {
+					this.readProjects().catch(error => {
+						if (!this.stopped) {
+							this.onStatus('projects', error.message);
+						}
+					});
+				}
+			}, 5000);
+		}
+	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+	/**
+	 * @used-by {@link AntigravityAdapter#start}
+	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+	 */
+	async syncProxy() {
+		if (this.useProxy && !this.stopped) {
+			const creds = this.proxyCredentials();
+			const snapshot = await this.win.__ANTIGRAVITY_TOOLS_REQUEST__('folders', {body: creds, method: 'RPC_SUBSCRIBE'});
 			if (!this.stopped) {
-				this.readProjects().catch(error => this.onStatus('projects', error.message));
+				if (snapshot.haveProjects && Array.isArray(snapshot.projects)) {
+					this.cachedProjects = snapshot.projects;
+					this.onProjects(snapshot.projects);
+				}
+				if (snapshot.haveSummaries && Array.isArray(snapshot.summaries)) {
+					this.summaries = new Map(snapshot.summaries);
+					this.onSummaries(this.summaries);
+				}
+				const errors = snapshot.errors || {};
+				for (const channel of new Set(['projects', 'conversations', ...Object.keys(errors)])) {
+					this.onStatus(channel, errors[channel] || null);
+				}
 			}
-		}, 5000);
+		}
 	}
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
@@ -307,12 +411,13 @@ class AntigravityAdapter {
 // "Convert createAdapter in Folders/antigravity-adapter.js into ConnectSummaryStream and AntigravityAdapter ES6 classes":
 // https://github.com/dmitry-ai/antigravity-addons/issues/36
 class ConnectSummaryStream {
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link AntigravityAdapter#constructor}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
-	constructor({headers, lifetime, model, onStatus, onSummaries, request, url}) {
-		Object.assign(this, {headers, lifetime, model, onStatus, onSummaries, request, retryDelay: 1000, stopped: false, url});
+	constructor({headers, lifetime, model, onStatus, onSummaries, onSummaryDelta = () => {}, request, url}) {
+		Object.assign(this, {headers, lifetime, model, onStatus, onSummaries, onSummaryDelta, request, retryDelay: 1000, stopped: false, url});
 	}
 	/**
 	 * @used-by {@link ConnectSummaryStream#readOnce}
@@ -377,6 +482,7 @@ class ConnectSummaryStream {
 			throw Error(`Conversation stream: HTTP ${response.status}, incompatible content type`);
 		}
 		const reader = response.body.getReader();
+		let firstFrame = true;
 		let incoming = new Map();
 		let pending = new Uint8Array(0);
 		try {
@@ -386,10 +492,14 @@ class ConnectSummaryStream {
 					throw Error('Conversation stream disconnected');
 				}
 				pending = this.decodeFrames(this.appendChunk(pending, value), message => {
-					incoming = this.model.applySummaryUpdate(incoming, message);
-					this.retryDelay = 1000;
-					this.onSummaries(incoming);
-					this.onStatus('conversations', null);
+					if (!this.stopped) {
+						incoming = this.model.applySummaryUpdate(incoming, message);
+						this.retryDelay = 1000;
+						this.onSummaries(incoming);
+						this.onSummaryDelta(message, firstFrame);
+						firstFrame = false;
+						this.onStatus('conversations', null);
+					}
 				});
 			}
 		}
@@ -432,6 +542,8 @@ class ConnectSummaryStream {
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./folders-client.js').FoldersView#constructor}
  * @used-by {@link import('./folders-client.js')}
+ * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#ensureSession}
+ * @used-by {@link import('./profile-rpc-proxy.js')}
  */
 const createAdapter = options => new AntigravityAdapter(options);
 Object.assign(createAdapter, {AntigravityAdapter, ConnectSummaryStream});

@@ -989,3 +989,151 @@ test('AntigravityAdapter rpc wraps request and body-read timeouts with RPC metho
 		adapter.dispose();
 	}
 });
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+test('ProfileRpcProxy multiplexes 4 windows on one profile into 1 stream and 1 poller while isolating profiles and per-window expanded state', async context => {
+	const {directory, filename} = scratch(context);
+	const broadcasts = [];
+	const streamControllers = new Map();
+	const stats = {listCalls: {}, readCalls: {}, streamOpens: {}};
+	const origins = {
+		'http://127.0.0.1:63071': {
+			projects: [{id: 'p1', name: 'A0 Project'}],
+			summaries: {'a0-c1': summary('p1', 'A0 Chat')},
+			token: 'tok-a0'
+		},
+		'http://127.0.0.1:50994': {
+			projects: [{id: 'p2', name: 'A6 Project'}],
+			summaries: {'a6-c1': summary('p2', 'A6 Chat')},
+			token: 'tok-a6'
+		}
+	};
+	const companionFetch = async (url, options = {}) => {
+		let r;
+		const parsed = new URL(url);
+		const origin = parsed.origin;
+		const backend = origins[origin];
+		assert.equal(options.headers['x-codeium-csrf-token'], backend.token);
+		const method = parsed.pathname.split('/').at(-1);
+		if ('ListProjects' === method) {
+			stats.listCalls[origin] = (stats.listCalls[origin] || 0) + 1;
+			r = Response.json({projectIds: backend.projects.map(project => project.id)});
+		}
+		else if ('ReadProjects' === method) {
+			stats.readCalls[origin] = (stats.readCalls[origin] || 0) + 1;
+			r = Response.json({projects: backend.projects});
+		}
+		else if ('JetboxSubscribeToSummaries' === method) {
+			stats.streamOpens[origin] = (stats.streamOpens[origin] || 0) + 1;
+			let aborted = false;
+			let streamController;
+			const stream = new ReadableStream({
+				start(controller) {
+					streamController = controller;
+					streamControllers.set(origin, {
+						aborted: () => aborted,
+						enqueue: message => controller.enqueue(encodeConnectFrame(message))
+					});
+					controller.enqueue(encodeConnectFrame({updates: backend.summaries}));
+				}
+			});
+			options.signal?.addEventListener('abort', () => {
+				aborted = true;
+				try {
+					streamController?.close();
+				}
+				catch {}
+			}, {once: true});
+			r = new Response(stream, {headers: {'content-type': 'application/connect+json'}});
+		}
+		else {
+			r = Response.json({});
+		}
+		return r;
+	};
+	const viewsByProfile = {A0: [], A6: []};
+	const runtime = createFoldersRuntime({
+		broadcast: (source, options = {}) => {
+			broadcasts.push({profileId: options.profileId || null, source});
+			const match = source.match(/applyProxyEvent\?\.\((.*)\);$/);
+			if (match) {
+				const event = JSON.parse(match[1]);
+				const targets = options.profileId ? (viewsByProfile[options.profileId] || []) : [...viewsByProfile.A0, ...viewsByProfile.A6];
+				for (const item of targets) {
+					item.adapter.applyProxyEvent(event);
+				}
+			}
+		},
+		fetch: companionFetch,
+		filename,
+		stateRoot: directory
+	});
+	context.after(() => runtime.dispose());
+	const makeWindow = (profileId, windowId, origin, token) => {
+		const caller = {activeWindowIds: ['A0:1', 'A0:2', 'A0:3', 'A0:4', 'A6:1'], endpoint: origin, profileId, windowId};
+		const win = {
+			__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, caller),
+			__APP_CONFIG__: {csrfToken: token},
+			__FOLDERS_RPC_PROXY__: true,
+			fetch: async () => {
+				throw Error('Renderer window must not issue direct LanguageServer fetch in proxy mode');
+			},
+			location: {href: origin + '/', origin}
+		};
+		const view = new FoldersView(win, {document: createMockDocument(), model});
+		viewsByProfile[profileId].push(view);
+		return view;
+	};
+	const a0Views = [1, 2, 3, 4].map(n => makeWindow('A0', `A0:${n}`, 'http://127.0.0.1:63071', 'tok-a0'));
+	const a6View = makeWindow('A6', 'A6:1', 'http://127.0.0.1:50994', 'tok-a6');
+	try {
+		await Promise.all([...a0Views, a6View].map(async view => {
+			await view.loadViewState();
+			await view.readConfig();
+			await view.adapter.start();
+		}));
+		await new Promise(resolve => setTimeout(resolve, 40));
+		assert.equal(stats.streamOpens['http://127.0.0.1:63071'], 1);
+		assert.equal(stats.listCalls['http://127.0.0.1:63071'], 1);
+		assert.equal(stats.readCalls['http://127.0.0.1:63071'], 1);
+		assert.equal(stats.streamOpens['http://127.0.0.1:50994'], 1);
+		for (const view of a0Views) {
+			assert.deepEqual(view.state.projects.map(project => project.id), ['p1']);
+			assert.equal(view.state.summaries.has('a0-c1'), true);
+			assert.equal(view.state.summaries.has('a6-c1'), false);
+		}
+		assert.deepEqual(a6View.state.projects.map(project => project.id), ['p2']);
+		assert.equal(a6View.state.summaries.has('a6-c1'), true);
+		assert.equal(a6View.state.summaries.has('a0-c1'), false);
+		a0Views[0].expandFolder('root');
+		assert.equal(a0Views[0].state.expanded.has('folder:root'), true);
+		assert.equal(a0Views[1].state.expanded.has('folder:root'), false);
+		streamControllers.get('http://127.0.0.1:63071').enqueue({updates: {'a0-c2': summary('p1', 'A0 Chat 2')}});
+		await new Promise(resolve => setTimeout(resolve, 40));
+		assert.equal(a0Views[3].state.summaries.has('a0-c2'), true);
+		assert.equal(a6View.state.summaries.has('a0-c2'), false);
+		runtime.syncProfiles(new Set(['A0']));
+		assert.equal(streamControllers.get('http://127.0.0.1:50994').aborted(), true);
+		assert.equal(streamControllers.get('http://127.0.0.1:63071').aborted(), false);
+		runtime.syncProfiles(new Set());
+		assert.equal(streamControllers.get('http://127.0.0.1:63071').aborted(), true);
+		a0Views[0].updateStatus('projects', 'stale timeout');
+		const proxySrc = createFoldersRuntime.rendererSource(config(), {revision: 'r1', rpcProxy: true});
+		const directSrc = createFoldersRuntime.rendererSource(config(), {revision: 'r1', rpcProxy: false});
+		assert.notEqual(proxySrc, directSrc);
+		assert.match(proxySrc, /adapter\?\.syncProxy\?\.\(\)/);
+		await a0Views[0].adapter.syncProxy();
+		assert.equal(stats.streamOpens['http://127.0.0.1:63071'], 2);
+		assert.equal(a0Views[0].state.errors.has('projects'), false);
+		a0Views[0].win.__APP_CONFIG__.csrfToken = 'tok-a0-v2';
+		origins['http://127.0.0.1:63071'].token = 'tok-a0-v2';
+		const eventsBeforeRotate = broadcasts.length;
+		await a0Views[0].adapter.syncProxy();
+		assert.equal(stats.streamOpens['http://127.0.0.1:63071'], 3);
+		assert.equal(broadcasts.slice(eventsBeforeRotate).some(item => item.source.includes('AbortError')), false);
+	}
+	finally {
+		for (const view of [...a0Views, a6View]) {
+			view.dispose();
+		}
+	}
+});

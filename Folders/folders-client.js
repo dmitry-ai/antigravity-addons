@@ -975,6 +975,7 @@ class FoldersView {
 	 * @used-by {@link FoldersView#reportAction}
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
 	 * @used-by {@link import('./folder-menu.js').FolderMenuController#openConversationMenu}
 	 */
 	updateStatus(channel, error) {

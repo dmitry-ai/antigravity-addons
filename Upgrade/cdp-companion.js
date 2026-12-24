@@ -60,13 +60,14 @@ const runtimeVersion = () => {
 // 2026-10-31
 // "Add Project settings action to project context menu in Folders":
 // https://github.com/dmitry-ai/antigravity-addons/issues/17
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 const bridgeSource = `(() => {
-if(window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__===1){window.__ANTIGRAVITY_TOOLS_RETRY__?.();return;}
-const pending=new Map();let sequence=0;
-window.__ANTIGRAVITY_TOOLS_REQUEST__=(tool,message)=>new Promise((resolve,reject)=>{const id=++sequence;const timer=setTimeout(()=>{pending.delete(id);reject(Error('Tools storage did not respond; run Upg to reconnect'));},15000);pending.set(id,{resolve,reject,timer,tool,message});window.${binding}(JSON.stringify({id,tool,message}));});
+if(window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__===2){window.__ANTIGRAVITY_TOOLS_RETRY__?.();return;}
+const pending=window.__ANTIGRAVITY_TOOLS_PENDING__||(window.__ANTIGRAVITY_TOOLS_PENDING__=new Map());let sequence=window.__ANTIGRAVITY_TOOLS_SEQ__||0;
+window.__ANTIGRAVITY_TOOLS_REQUEST__=(tool,message)=>new Promise((resolve,reject)=>{const id=++sequence;window.__ANTIGRAVITY_TOOLS_SEQ__=sequence;const timeout=String(message?.method||'').startsWith('RPC_')?35000:15000;const timer=setTimeout(()=>{pending.delete(id);reject(Error('Tools storage did not respond; run Upg to reconnect'));},timeout);pending.set(id,{resolve,reject,timer,tool,message});window.${binding}(JSON.stringify({id,tool,message}));});
 window.__ANTIGRAVITY_TOOLS_RETRY__=()=>{for(const [id,item] of pending)if(item.tool)window.${binding}(JSON.stringify({id,tool:item.tool,message:item.message}));};
 window.__ANTIGRAVITY_TOOLS_DELIVER__=reply=>{const request=pending.get(reply.id);if(!request)return;pending.delete(reply.id);clearTimeout(request.timer);reply.error?request.reject(Error(reply.error)):request.resolve(reply.result);};
-window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__=1;
+window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__=2;
 })()`;
 // 2026-10-28
 // "Replace ASAR/AST patching with external CDP companion daemon, standalone virtualized Folders tree, and LanguageServer RPC adapter for Antigravity 2.27.0+":
@@ -243,11 +244,13 @@ class Companion {
 			}
 		}
 	}
+	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
 	 * @used-by {@link Companion#loadModules}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
-	async broadcast(source) {
-		await Promise.allSettled([...this.connections.values()].filter(item => item.shell).map(item => item.cdp.evaluate(source)));
+	async broadcast(source, {profileId} = {}) {
+		await Promise.allSettled([...this.connections.values()].filter(item => item.shell && (!profileId || item.profileId === profileId)).map(item => item.cdp.evaluate(source)));
 	}
 	/**
 	 * @used-by {@link Companion#tick}
@@ -339,7 +342,7 @@ class Companion {
 			}
 			const runtime = require(tool.cdp)({
 				stateRoot: this.root,
-				broadcast: source => this.broadcast(source),
+				broadcast: (source, options) => this.broadcast(source, options),
 				invalidate: () => this.invalidate(),
 				report: message => {
 					if (!message) {
@@ -480,6 +483,11 @@ class Companion {
 				error,
 				windows: [...this.connections.values()].filter(connection => connection.profileId === id && connection.shell).length
 			}));
+			// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+			const activeProfiles = new Set([...this.connections.values()].filter(connection => connection.shell).map(connection => connection.profileId));
+			for (const runtime of this.modules.values()) {
+				runtime.syncProfiles?.(activeProfiles);
+			}
 			// 2026-11-14
 			// "Fix GET_VIEW_STATE persistence, synchronize Folders revisions, throttle runtime.json writes, and exclude data from runtimeVersion()":
 			// https://github.com/dmitry-ai/antigravity-addons/issues/38

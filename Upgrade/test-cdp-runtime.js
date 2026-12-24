@@ -887,3 +887,32 @@ test('inspectRuntime reports per-profile window counts on both healthy snapshots
 		/profileWindows=2/
 	);
 });
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+test('Companion broadcast isolates profile-targeted updates and tick notifies modules of active profiles', async context => {
+	const runtime = new Companion({root: fixture(context)});
+	const cdpA1 = new FakeCDP();
+	const cdpA2 = new FakeCDP();
+	const cdpB1 = new FakeCDP();
+	runtime.connections.set('A0:1', {cdp: cdpA1, profileId: 'A0', shell: true});
+	runtime.connections.set('A0:2', {cdp: cdpA2, profileId: 'A0', shell: true});
+	runtime.connections.set('A6:1', {cdp: cdpB1, profileId: 'A6', shell: true});
+	await runtime.broadcast('window.profileOnly=true', {profileId: 'A0'});
+	assert.equal(cdpA1.expressions.includes('window.profileOnly=true'), true);
+	assert.equal(cdpA2.expressions.includes('window.profileOnly=true'), true);
+	assert.equal(cdpB1.expressions.includes('window.profileOnly=true'), false);
+	await runtime.broadcast('window.allProfiles=true');
+	assert.equal(cdpA1.expressions.includes('window.allProfiles=true'), true);
+	assert.equal(cdpB1.expressions.includes('window.allProfiles=true'), true);
+	let synced = null;
+	runtime.modules.set('folders', {
+		syncProfiles: active => {
+			synced = [...active].sort();
+		}
+	});
+	mockProfileEndpoints(context, runtime.root);
+	context.mock.method(globalThis, 'fetch', async () => Response.json([]));
+	await runtime.tick();
+	assert.deepEqual(synced, []);
+	assert.match(bridgeSource, /startsWith\('RPC_'\)\?35000:15000/);
+	await runtime.dispose();
+});

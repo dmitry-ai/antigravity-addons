@@ -6,6 +6,8 @@ const path = require('node:path');
 const {readJsonSafe, writeFileAtomic} = require('../Upgrade/process-io');
 const {persistConfig} = require('./folders-manager');
 const {applyAction, validateConfig} = require('./folders-model');
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
+const {ProfileRpcProxy} = require('./profile-rpc-proxy');
 // 2026-11-13
 // "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
 // https://github.com/dmitry-ai/antigravity-addons/issues/25
@@ -256,6 +258,7 @@ class FoldersStore extends EventEmitter {
 // 2026-10-28
 // "Replace ASAR/AST patching with external CDP companion daemon, standalone virtualized Folders tree, and LanguageServer RPC adapter for Antigravity 2.27.0+":
 // https://github.com/dmitry-ai/antigravity-addons/issues/10
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 /**
  * @used-by Folders/tool.json
  * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#loadModules}
@@ -266,10 +269,11 @@ class FoldersStore extends EventEmitter {
  * @uses {@link import('./folders-client.js').FoldersView#notifyUpdate}
  * @uses {@link import('./folders-client.js').FoldersView#reportAction}
  */
-const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folders.json'), invalidate, report, stateRoot = path.join(__dirname, 'state')}) => {
+const createFoldersRuntime = ({broadcast, fetch, filename = path.join(__dirname, 'folders.json'), invalidate, report, stateRoot = path.join(__dirname, 'state')}) => {
 	const store = new FoldersStore(filename);
 	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 	const viewStore = new FolderViewStateStore(path.join(stateRoot, 'folders-view.json'));
+	const rpcProxy = new ProfileRpcProxy({broadcast, fetch});
 	// 2026-11-13
 	// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/25
@@ -293,6 +297,7 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 		dispose: () => {
 			clearTimeout(watchTimer);
 			assetWatcher.close();
+			rpcProxy.dispose();
 			store.dispose();
 		},
 		disposeExpression,
@@ -302,6 +307,7 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 		// "Fix GET_VIEW_STATE persistence, synchronize Folders revisions, throttle runtime.json writes, and exclude data from runtimeVersion()":
 		// https://github.com/dmitry-ai/antigravity-addons/issues/38
 		// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+		// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 		request(message, caller) {
 			let r;
 			if ('GET_VIEW_STATE' === message.method) {
@@ -322,36 +328,50 @@ const createFoldersRuntime = ({broadcast, filename = path.join(__dirname, 'folde
 			else if ('SET_VIEW_STATE' === message.method) {
 				r = viewStore.save(caller, message.body?.expanded);
 			}
+			else if ('RPC_SUBSCRIBE' === message.method) {
+				r = rpcProxy.subscribe(caller, message.body);
+			}
+			else if ('RPC_READ_PROJECTS' === message.method) {
+				r = rpcProxy.readProjects(caller, message.body);
+			}
+			else if ('RPC_CALL' === message.method) {
+				r = rpcProxy.callRpc(caller, message.body);
+			}
 			else {
 				throw Error('Unknown Folders storage request');
 			}
 			return r;
 		},
-		source: () => rendererSource(store.data || {folders: [], projectFolderMap: {}}, {error: store.error, revision: store.revision}),
-		styleSheet
+		source: () => rendererSource(store.data || {folders: [], projectFolderMap: {}}, {error: store.error, revision: store.revision, rpcProxy: true}),
+		styleSheet,
+		syncProfiles: activeProfileIds => rpcProxy.syncProfiles(activeProfileIds)
 	};
 };
 // 2026-11-14
 // "Unify Folders domain validation, tree traversal helpers, store checks, and CLI listing/mutations around folders-model.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/31
+// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 /**
  * @used-by {@link createFoldersRuntime}
+ * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js').openFixture}
  * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
+ * @uses {@link import('./antigravity-adapter.js').AntigravityAdapter#syncProxy}
  * @uses {@link import('./folders-client.js').FoldersView#dispose}
  * @uses {@link import('./folders-client.js').FoldersView#notifyUpdate}
  * @uses {@link import('./folders-client.js').FoldersView#reportAction}
+ * @uses {@link import('./folders-client.js').FoldersView#updateStatus}
  * @uses {@link import('./folders-client.js').installFoldersView}
  */
-const rendererSource = (data, {error = null, revision = ''} = {}) => {
+const rendererSource = (data, {error = null, revision = '', rpcProxy = false} = {}) => {
 	// 2026-11-14
 	// "Consolidate Folders module loader, tree indexer, declarative DOM helper, and CAS store/CLI wrappers":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/44
 	const entries = filenames.map(name => `${JSON.stringify('./' + path.basename(name, '.js'))}:(module,exports,require)=>{\n${fs.readFileSync(path.join(__dirname, name), 'utf8')}\n}`).join(',');
 	const bundle = `(()=>{const mods={${entries}},cache={},req=id=>{let m=cache[id];if(!m){m=cache[id]={exports:{}};mods[id](m,m.exports,req);}return m.exports;};req('./folders-client').installFoldersView();})()`;
-	const version = crypto.createHash('sha256').update(bundle).digest('hex');
+	const version = crypto.createHash('sha256').update(`${bundle}\nproxy:${rpcProxy ? '1' : '0'}`).digest('hex');
 	// 2026-11-14
 	// "Fix GET_VIEW_STATE persistence, synchronize Folders revisions, throttle runtime.json writes, and exclude data from runtimeVersion()":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/38
@@ -360,7 +380,9 @@ const rendererSource = (data, {error = null, revision = ''} = {}) => {
 	// "Decompose Folders/folders-client.js into FolderStorageClient, FolderTreeRenderer, and folder-drag.js, narrow MutationObserver, and stop idle polling":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/46
 	const errorAssignment = `window.__FOLDERS_CONFIG_ERROR__=${JSON.stringify(error)};`;
-	return `(() => {let r;if('/onboarding'===location.pathname||location.pathname.startsWith('/onboarding/')){window.__PROJECT_FOLDERS_VIEW__?.dispose();delete window.__FOLDERS_RUNTIME_VERSION__;r={attached:false,reason:'onboarding'};}else if(${JSON.stringify(version)}===window.__FOLDERS_RUNTIME_VERSION__){${revisionAssignment}${errorAssignment}window.__PROJECT_FOLDERS_VIEW__?.notifyUpdate(${JSON.stringify(data)},${JSON.stringify(revision)});window.__PROJECT_FOLDERS_VIEW__?.reportAction(${JSON.stringify(error)});r={attached:true};}else if(window.__PROJECT_FOLDERS_VIEW__?.activeModal||window.__PROJECT_FOLDERS_VIEW__?.activeMenu){r={attached:false,reason:'user-dialog'};}else{window.__PROJECT_FOLDERS_VIEW__?.dispose();${revisionAssignment}${errorAssignment}window.__PROJECT_FOLDERS_DATA__=${JSON.stringify(data)};\n${bundle}\n;window.__FOLDERS_RUNTIME_VERSION__=${JSON.stringify(version)};r={attached:true};}return r;})()`;
+	const proxyAssignment = `window.__FOLDERS_RPC_PROXY__=${rpcProxy ? 'true' : 'false'};`;
+	const resyncProxy = rpcProxy ? "window.__PROJECT_FOLDERS_VIEW__?.adapter?.syncProxy?.().catch?.(error=>window.__PROJECT_FOLDERS_VIEW__?.updateStatus?.('projects',error.message));" : '';
+	return `(() => {let r;if('/onboarding'===location.pathname||location.pathname.startsWith('/onboarding/')){window.__PROJECT_FOLDERS_VIEW__?.dispose();delete window.__FOLDERS_RUNTIME_VERSION__;r={attached:false,reason:'onboarding'};}else if(${JSON.stringify(version)}===window.__FOLDERS_RUNTIME_VERSION__){${revisionAssignment}${errorAssignment}${proxyAssignment}window.__PROJECT_FOLDERS_VIEW__?.notifyUpdate(${JSON.stringify(data)},${JSON.stringify(revision)});window.__PROJECT_FOLDERS_VIEW__?.reportAction(${JSON.stringify(error)});${resyncProxy}r={attached:true};}else if(window.__PROJECT_FOLDERS_VIEW__?.activeModal||window.__PROJECT_FOLDERS_VIEW__?.activeMenu){r={attached:false,reason:'user-dialog'};}else{window.__PROJECT_FOLDERS_VIEW__?.dispose();${revisionAssignment}${errorAssignment}${proxyAssignment}window.__PROJECT_FOLDERS_DATA__=${JSON.stringify(data)};\n${bundle}\n;window.__FOLDERS_RUNTIME_VERSION__=${JSON.stringify(version)};r={attached:true};}return r;})()`;
 };
 /**
  * @used-by {@link createFoldersRuntime}

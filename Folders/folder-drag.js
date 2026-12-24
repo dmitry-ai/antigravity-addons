@@ -17,7 +17,6 @@ class SidebarDragController {
 	 * @used-by {@link import('../Multi-Account/window-identity.js').patchWindowTitle}
 	 * @used-by {@link import('../Titlebar-Badges/browser.test.js')} (openFixture)
 	 * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
-	 * @used-by {@link import('./antigravity-adapter.js')}
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#bindRoot}
 	 */
