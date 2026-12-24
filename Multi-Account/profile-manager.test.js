@@ -217,3 +217,22 @@ test('Repository profiles.json registers A5 in numeric order with generated PNG 
 	const ico = fs.readFileSync(path.join(__dirname, 'A5.ico'));
 	assert.deepEqual([...ico.subarray(0, 4)], [0x00, 0x00, 0x01, 0x00]);
 });
+// 2026-12-24 "Register Antigravity profile A7 with generated badge icons": https://github.com/dmitry-ai/antigravity-addons/issues/93
+test('Repository profiles.json registers A7 in numeric order with generated PNG and ICO badge assets', () => {
+	const repo = new ProfileRepository(path.join(__dirname, 'profiles.json'));
+	const config = repo.validate();
+	assert.equal(config.skillsRoot, '${HARNESS_SKILLS_DIR}');
+	const ids = config.profiles.map(p => p.id);
+	const expectedOrder = [...ids].sort((a, b) => 'A0' === a ? -1 : 'A0' === b ? 1 : Number(a.slice(1)) - Number(b.slice(1)));
+	assert.deepEqual(ids, expectedOrder);
+	assert.deepEqual(config.profiles.find(p => 'A7' === p.id), {
+		id: 'A7',
+		userData: 'Antigravity-A7',
+		email: 'admin7@mage2.pro',
+		chromeShortcut: '7'
+	});
+	const png = fs.readFileSync(path.join(__dirname, 'A7.png'));
+	assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+	const ico = fs.readFileSync(path.join(__dirname, 'A7.ico'));
+	assert.deepEqual([...ico.subarray(0, 4)], [0x00, 0x00, 0x01, 0x00]);
+});
