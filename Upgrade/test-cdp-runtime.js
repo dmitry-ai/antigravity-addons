@@ -857,3 +857,33 @@ test('Companion handleRequest passes host-verified windowId, profileId, endpoint
 	assert.match(cdpB1.expressions[0], /A6:2/);
 	await runtime.dispose();
 });
+// 2026-12-24 "Surface failing RPC method and multi-window socket pressure in Folders status": https://github.com/dmitry-ai/antigravity-addons/issues/95
+test('inspectRuntime reports per-profile window counts on both healthy snapshots and unhealthy error summaries', async () => {
+	const {inspectRuntime} = require('./runtime-health');
+	const makeSession = (state, errors = {}) => ({
+		close() {},
+		evaluate: async expr => expr.includes('productName')
+			? {appRoot: true, csrf: 'string', nativeStorage: 'function', origin: 'http://127.0.0.1:63071', product: 'Antigravity', ready: 'complete'}
+			: {architecture: 2, errors, state, tools: {tools: ['css', 'folders', 'titlebar-badges']}}
+	});
+	const discover = async () => [
+		{id: 'A0', pages: [{id: 'w1', url: 'http://127.0.0.1:63071/c/1'}, {id: 'w2', url: 'http://127.0.0.1:63071/c/2'}]},
+		{id: 'A6', pages: [{id: 'w3', url: 'http://127.0.0.1:50994/c/3'}]}
+	];
+	const healthy = await inspectRuntime({
+		discoverEndpoints: discover,
+		expectedTools: ['css', 'folders', 'titlebar-badges'],
+		openTargetSession: async () => makeSession('ready')
+	});
+	assert.equal(healthy.state, 'ready');
+	assert.equal(healthy.windows.find(w => 'A0' === w.profile).profileWindows, 2);
+	assert.equal(healthy.windows.find(w => 'A6' === w.profile).profileWindows, 1);
+	await assert.rejects(
+		inspectRuntime({
+			discoverEndpoints: discover,
+			expectedTools: ['css', 'folders', 'titlebar-badges'],
+			openTargetSession: async page => makeSession('A0' === page.profileId ? 'error' : 'ready', 'A0' === page.profileId ? {projects: 'ListProjects: timed out after 15000ms'} : {})
+		}),
+		/profileWindows=2/
+	);
+});

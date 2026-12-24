@@ -189,6 +189,7 @@ class AntigravityAdapter {
 		}
 		return this.projectsPromise;
 	}
+	// 2026-12-24 "Surface failing RPC method and multi-window socket pressure in Folders status": https://github.com/dmitry-ai/antigravity-addons/issues/95
 	/**
 	 * @used-by {@link AntigravityAdapter#createProject}
 	 * @used-by {@link AntigravityAdapter#fetchProjects}
@@ -197,17 +198,28 @@ class AntigravityAdapter {
 	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openRenameProject}
 	 */
 	async rpc(method, body) {
-		const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15000)]);
-		const response = await this.request(this.service + method, {
-			method: 'POST',
-			headers: this.headers('application/json'),
-			body: JSON.stringify(body),
-			signal
-		});
-		if (!response.ok) {
-			throw Error(`${method}: HTTP ${response.status}`);
+		const started = Date.now();
+		const timeout = AbortSignal.timeout(15000);
+		const signal = AbortSignal.any([this.lifetime.signal, timeout]);
+		let result;
+		try {
+			const response = await this.request(this.service + method, {
+				method: 'POST',
+				headers: this.headers('application/json'),
+				body: JSON.stringify(body),
+				signal
+			});
+			if (!response.ok) {
+				throw Error(`${method}: HTTP ${response.status}`);
+			}
+			result = await response.json();
 		}
-		const result = await response.json();
+		catch (error) {
+			if (!this.lifetime.signal.aborted && ('TimeoutError' === error?.name || timeout.aborted)) {
+				throw Error(`${method}: timed out after ${Date.now() - started}ms`);
+			}
+			throw error;
+		}
 		if (!result || 'object' !== typeof result || Array.isArray(result)) {
 			throw Error(`${method}: invalid response schema`);
 		}

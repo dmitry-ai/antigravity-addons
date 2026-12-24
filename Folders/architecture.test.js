@@ -962,3 +962,30 @@ test('Schema v3 expanded whitelist resets legacy v2 collapsed blacklists and kee
 	assert.deepEqual(afterRows.filter(row => row.expanded).map(row => row.key), ['folder:root']);
 	view.dispose();
 });
+// 2026-12-24 "Surface failing RPC method and multi-window socket pressure in Folders status": https://github.com/dmitry-ai/antigravity-addons/issues/95
+test('AntigravityAdapter rpc wraps request and body-read timeouts with RPC method name while preserving non-timeout aborts', async () => {
+	let mode = 'request-timeout';
+	const adapter = new AntigravityAdapter({
+		fetch: async () => {
+			if ('request-timeout' === mode) {
+				throw new DOMException('signal timed out', 'TimeoutError');
+			}
+			if ('body-timeout' === mode) {
+				return {ok: true, status: 200, json: async () => { throw new DOMException('signal timed out', 'TimeoutError'); }};
+			}
+			throw new DOMException('manual cancel', 'AbortError');
+		},
+		model,
+		window: fakeWindow()
+	});
+	try {
+		await assert.rejects(adapter.rpc('ListProjects', {}), /ListProjects: timed out after \d+ms/);
+		mode = 'body-timeout';
+		await assert.rejects(adapter.rpc('ReadProjects', {ids: ['p1']}), /ReadProjects: timed out after \d+ms/);
+		mode = 'manual-abort';
+		await assert.rejects(adapter.rpc('ListProjects', {}), /manual cancel/);
+	}
+	finally {
+		adapter.dispose();
+	}
+});
