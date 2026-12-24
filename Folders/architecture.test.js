@@ -1137,3 +1137,200 @@ test('ProfileRpcProxy multiplexes 4 windows on one profile into 1 stream and 1 p
 		}
 	}
 });
+// 2026-12-24 "Add multi-window HTTP/1.1 6-socket pool saturation regression tests for Folders": https://github.com/dmitry-ai/antigravity-addons/issues/96
+test('HTTP/1.1 6-socket per-origin pool simulation proves unproxied 4-window Folders starves while ProfileRpcProxy uses zero renderer sockets and supports RPC_CALL mutations', async context => {
+	const {directory, filename} = scratch(context);
+	const createOriginPoolFetch = ({handler, maxSockets = 6}) => {
+		const active = new Map();
+		const queues = new Map();
+		const counts = new Map();
+		const release = origin => {
+			const next = (active.get(origin) || 1) - 1;
+			active.set(origin, Math.max(0, next));
+			const queue = queues.get(origin) || [];
+			while (queue.length && (active.get(origin) || 0) < maxSockets) {
+				const waiter = queue.shift();
+				waiter();
+			}
+		};
+		const acquire = (origin, signal) => new Promise((resolve, reject) => {
+			if (signal?.aborted) {
+				reject(signal.reason || new DOMException('signal timed out', 'TimeoutError'));
+			}
+			else if ((active.get(origin) || 0) < maxSockets) {
+				active.set(origin, (active.get(origin) || 0) + 1);
+				resolve();
+			}
+			else {
+				const queue = queues.get(origin) || [];
+				const onAbort = () => {
+					const idx = queue.indexOf(grant);
+					if (-1 !== idx) {
+						queue.splice(idx, 1);
+					}
+					reject(signal.reason || new DOMException('signal timed out', 'TimeoutError'));
+				};
+				const grant = () => {
+					signal?.removeEventListener('abort', onAbort);
+					active.set(origin, (active.get(origin) || 0) + 1);
+					resolve();
+				};
+				queue.push(grant);
+				queues.set(origin, queue);
+				signal?.addEventListener('abort', onAbort, {once: true});
+			}
+		});
+		const fetchWithPool = async (url, options = {}) => {
+			const origin = new URL(url, 'http://127.0.0.1:63071').origin;
+			counts.set(origin, (counts.get(origin) || 0) + 1);
+			await acquire(origin, options.signal);
+			let released = false;
+			const free = () => {
+				if (!released) {
+					released = true;
+					release(origin);
+				}
+			};
+			try {
+				const response = await handler(url, options, free);
+				if (!response.headers.get('content-type')?.startsWith('application/connect+json')) {
+					free();
+				}
+				return response;
+			}
+			catch (error) {
+				free();
+				throw error;
+			}
+		};
+		return {activeCount: origin => active.get(origin) || 0, callCount: origin => counts.get(origin) || 0, fetch: fetchWithPool};
+	};
+	const committed = [{id: 'p1', name: 'A0 Project'}];
+	const summariesMap = {'a0-c1': summary('p1', 'Original Chat')};
+	const backendHandler = async (url, options, release) => {
+		let r;
+		const method = new URL(url, 'http://127.0.0.1:63071').pathname.split('/').at(-1);
+		if ('ListProjects' === method) {
+			r = Response.json({projectIds: committed.map(project => project.id)});
+		}
+		else if ('ReadProjects' === method) {
+			r = Response.json({projects: committed});
+		}
+		else if ('CreateProject' === method) {
+			const project = JSON.parse(options.body).project;
+			committed.push({id: project.id, name: project.name});
+			r = Response.json({project});
+		}
+		else if ('UpdateConversationAnnotations' === method) {
+			const payload = JSON.parse(options.body);
+			for (const id of payload.cascadeIds || []) {
+				if (summariesMap[id]) {
+					summariesMap[id] = {...summariesMap[id], annotations: {...(summariesMap[id].annotations || {}), ...payload.annotations}};
+				}
+			}
+			r = Response.json({});
+		}
+		else if ('JetboxSubscribeToSummaries' === method) {
+			let controllerRef;
+			const stream = new ReadableStream({
+				start(controller) {
+					controllerRef = controller;
+					controller.enqueue(encodeConnectFrame({updates: summariesMap}));
+				}
+			});
+			options.signal?.addEventListener('abort', () => {
+				try {
+					controllerRef?.close();
+				}
+				catch {}
+				release();
+			}, {once: true});
+			r = new Response(stream, {headers: {'content-type': 'application/connect+json'}});
+		}
+		else {
+			r = Response.json({});
+		}
+		return r;
+	};
+	const rendererPool = createOriginPoolFetch({handler: backendHandler, maxSockets: 6});
+	const nativeAbort = new AbortController();
+	const nativeStreams = [1, 2].map(() => rendererPool.fetch('http://127.0.0.1:63071/exa.language_server_pb.LanguageServerService/JetboxSubscribeToSummaries', {signal: nativeAbort.signal}));
+	await Promise.all(nativeStreams);
+	assert.equal(rendererPool.activeCount('http://127.0.0.1:63071'), 2);
+	const directAdapters = [1, 2, 3, 4].map(() => new AntigravityAdapter({
+		fetch: rendererPool.fetch,
+		model,
+		window: {__APP_CONFIG__: {csrfToken: 'tok-a0'}, location: {href: 'http://127.0.0.1:63071/', origin: 'http://127.0.0.1:63071'}}
+	}));
+	try {
+		await Promise.all(directAdapters.map(adapter => adapter.start()));
+		await new Promise(resolve => setTimeout(resolve, 40));
+		assert.equal(rendererPool.activeCount('http://127.0.0.1:63071'), 6);
+		const probeTimeout = AbortSignal.timeout(40);
+		await assert.rejects(
+			rendererPool.fetch('http://127.0.0.1:63071/exa.language_server_pb.LanguageServerService/ListProjects', {signal: probeTimeout}),
+			error => 'TimeoutError' === error?.name
+		);
+	}
+	finally {
+		for (const adapter of directAdapters) {
+			adapter.dispose();
+		}
+	}
+	assert.equal(rendererPool.activeCount('http://127.0.0.1:63071'), 2);
+	const rendererCallsBeforeProxy = rendererPool.callCount('http://127.0.0.1:63071');
+	const companionPool = createOriginPoolFetch({handler: backendHandler, maxSockets: 6});
+	const views = [];
+	const runtime = createFoldersRuntime({
+		broadcast: (source, options = {}) => {
+			const match = source.match(/applyProxyEvent\?\.\((.*)\);$/);
+			if (match && 'A0' === options.profileId) {
+				const event = JSON.parse(match[1]);
+				for (const item of views) {
+					item.adapter.applyProxyEvent(event);
+				}
+			}
+		},
+		fetch: companionPool.fetch,
+		filename,
+		stateRoot: directory
+	});
+	context.after(() => {
+		runtime.dispose();
+		nativeAbort.abort();
+	});
+	for (let n = 1; 4 >= n; n++) {
+		const caller = {activeWindowIds: ['A0:1', 'A0:2', 'A0:3', 'A0:4'], endpoint: 'http://127.0.0.1:63071', profileId: 'A0', windowId: `A0:${n}`};
+		const win = {
+			__ANTIGRAVITY_TOOLS_REQUEST__: async (_tool, message) => runtime.request(message, caller),
+			__APP_CONFIG__: {csrfToken: 'tok-a0'},
+			__FOLDERS_RPC_PROXY__: true,
+			fetch: rendererPool.fetch,
+			location: {href: 'http://127.0.0.1:63071/', origin: 'http://127.0.0.1:63071'}
+		};
+		views.push(new FoldersView(win, {document: createMockDocument(), model}));
+	}
+	try {
+		await Promise.all(views.map(async view => {
+			await view.loadViewState();
+			await view.readConfig();
+			await view.adapter.start();
+		}));
+		await new Promise(resolve => setTimeout(resolve, 40));
+		assert.equal(rendererPool.callCount('http://127.0.0.1:63071'), rendererCallsBeforeProxy);
+		assert.equal(rendererPool.activeCount('http://127.0.0.1:63071'), 2);
+		assert.equal(companionPool.activeCount('http://127.0.0.1:63071'), 1);
+		const createdId = await views[0].adapter.createProject({id: 'p-new', name: 'Created Via Proxy'});
+		assert.equal(createdId, 'p-new');
+		await views[0].adapter.updateConversation('a0-c1', {title: 'Renamed Via Proxy'});
+		assert.equal(views[0].state.summaries.get('a0-c1').annotations.title, 'Renamed Via Proxy');
+		views[0].expandFolder('root');
+		assert.equal(views[0].state.expanded.has('folder:root'), true);
+		assert.equal(views[2].state.expanded.has('folder:root'), false);
+	}
+	finally {
+		for (const view of views) {
+			view.dispose();
+		}
+	}
+});
