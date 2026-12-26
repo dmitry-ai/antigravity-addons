@@ -128,7 +128,6 @@ const createElement = (tag, {attrs = {}, children = [], className = '', dataset 
 };
 /**
  * @used-by {@link createElement}
- * @used-by {@link import('./badges.test.js')}
  */
 const matchSingle = (el, selector) => {
 	let r = true;
@@ -156,7 +155,6 @@ const matchSingle = (el, selector) => {
 	return r;
 };
 /**
- * @used-by {@link import('./badges.test.js')}
  * @used-by {@link matchSingle}
  */
 const matchSimple = (el, simple) => {

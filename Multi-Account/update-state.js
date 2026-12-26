@@ -13,7 +13,6 @@ const {readProfiles} = require('./profiles');
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#activeSiblings)
  * @used-by {@link import('./update-runner.js').UpdateRunner#run}
  * @used-by {@link import('./update-runner.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const activeSiblingProfiles = (config, options = {}) => {
 	const fileSystem = options.fs || fs;
@@ -55,7 +54,6 @@ const activeSiblingProfiles = (config, options = {}) => {
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#log)
  * @used-by {@link import('./update-runner.js').UpdateRunner#log}
  * @used-by {@link import('./update-runner.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const appendGuardLog = (userDataDir, message, fileSystem = fs) => appendLauncherLog(userDataDir, message, {fs: fileSystem, prefix: '[UpdateGuard] '});
 /**
@@ -64,7 +62,6 @@ const appendGuardLog = (userDataDir, message, fileSystem = fs) => appendLauncher
  * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./main-bootstrap.js').configureSecondaryProfile}
  * @used-by {@link import('./main-bootstrap.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const appendLauncherLog = (userDataDir, message, {fs: fileSystem = fs, prefix = ''} = {}) => {
 	if (userDataDir) {
@@ -82,7 +79,6 @@ const appendLauncherLog = (userDataDir, message, {fs: fileSystem = fs, prefix = 
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#clearDeferredUpdate)
  * @used-by {@link import('./update-runner.js').UpdateRunner#run}
  * @used-by {@link import('./update-runner.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const clearDeferredManifest = (deferredFile, fileSystem = fs) => {
 	try {
@@ -92,7 +88,6 @@ const clearDeferredManifest = (deferredFile, fileSystem = fs) => {
 };
 /**
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#spawnManagedUpdate)
- * @used-by {@link import('./update-state.js')}
  */
 const defaultNodeExecutable = () => fs.existsSync('C:/tools/nodejs/node.exe') ? 'C:/tools/nodejs/node.exe' : process.execPath;
 /**
@@ -103,7 +98,6 @@ const defaultNodeExecutable = () => fs.existsSync('C:/tools/nodejs/node.exe') ? 
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#status)
  * @used-by {@link import('./update-runner.js').UpdateRunner#constructor}
  * @used-by {@link import('./update-runner.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const readDeferredManifest = (deferredFile, fileSystem = fs) => readJsonSafe(deferredFile, fileSystem);
 /**
@@ -116,7 +110,6 @@ const readDeferredManifest = (deferredFile, fileSystem = fs) => readJsonSafe(def
  * @used-by {@link import('./oauth-bridge.js')}
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#constructor)
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#getUpdater)
- * @used-by {@link import('./update-state.js')}
  */
 const resolveModule = (appRequire, id) => {
 	let r = null;
@@ -139,7 +132,6 @@ const resolveModule = (appRequire, id) => {
  * @used-by {@link import('./main-bootstrap.js').bootstrap}
  * @used-by {@link import('./main-bootstrap.js')}
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#install)
- * @used-by {@link import('./update-state.js')}
  */
 const silenceBrokenStdio = (proc = process) => {
 	for (const name of ['stderr', 'stdout']) {
@@ -168,7 +160,6 @@ const silenceBrokenStdio = (proc = process) => {
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#recordDeferredUpdate)
  * @used-by {@link import('./update-runner.js').UpdateRunner#saveDeferred}
  * @used-by {@link import('./update-runner.js')}
- * @used-by {@link import('./update-state.js')}
  */
 const writeDeferredManifest = ({deferredBy, deferredFile, fs: fileSystem = fs, installerPath, version}) => {
 	const r = {

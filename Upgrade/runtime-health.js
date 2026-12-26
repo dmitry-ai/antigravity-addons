@@ -7,7 +7,7 @@ const registry = require('./registry');
 // "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
 // https://github.com/dmitry-ai/antigravity-addons/issues/25
 /**
- * @used-by {@link import('./runtime-health.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  * @used-by {@link inspectRuntime}
  */
 const buildInspectExpression = (expected, checks) => {
@@ -20,6 +20,7 @@ const buildInspectExpression = (expected, checks) => {
 // 2026-12-24 "Surface failing RPC method and multi-window socket pressure in Folders status": https://github.com/dmitry-ai/antigravity-addons/issues/95
 /**
  * @used-by {@link import('./runtime-health.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  * @used-by {@link import('./upgrade-runtime.js').run}
  * @used-by {@link import('./upgrade-runtime.js')}
  * @uses {@link import('../CSS/cdp-runtime.js')}

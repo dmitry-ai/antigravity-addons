@@ -12,9 +12,9 @@ const watchedNames = new Set(filenames);
  * @used-by {@link import('../Folders/browser-fixture.js')}
  * @used-by {@link import('../Titlebar-Badges/browser.test.js')}
  * @used-by {@link import('../Titlebar-Badges/browser.test.js')} (openFixture)
+ * @used-by {@link import('../Upgrade/test-registry.js')}
  * @used-by {@link import('./browser.test.js')}
  * @used-by {@link import('./browser.test.js')} (openFixture)
- * @used-by {@link import('./cdp-runtime.js')}
  */
 const styleSheet = () => filenames.map(filename => fs.readFileSync(path.join(__dirname, filename), 'utf8')).join('\n');
 // 2026-10-28
@@ -30,7 +30,6 @@ const styleSheet = () => filenames.map(filename => fs.readFileSync(path.join(__d
  * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#loadModules}
  * @used-by {@link import('../Upgrade/test-registry.js')}
  * @used-by {@link import('./browser.test.js')}
- * @used-by {@link import('./cdp-runtime.js')}
  */
 const createCssRuntime = ({invalidate, report} = {}) => {
 	let timer;

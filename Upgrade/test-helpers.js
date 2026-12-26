@@ -62,122 +62,21 @@ class MockBaseWindow extends EventEmitter {
 		Object.assign(this, {_id: id, appDetails: null, destroyed: false, focused: false, icon: null, minimized, shown: false, title, webContents: Object.assign(new EventEmitter(), {getURL: () => 'https://127.0.0.1:2890/'})});
 	}
 	/**
-	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
+	 * @used-by {@link createElectronHarness}
 	 */
 	destroy() { this.destroyed = true; this.emit('closed'); }
 	/**
-	 * @used-by {@link import('../Folders/folder-dialogs.js').FolderDialogController#openCreateFolder}
-	 * @used-by {@link import('../Folders/folder-dialogs.js').FolderDialogController#openModal}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#appendFolderTree}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#createMenuItemRow}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#handleTreeRowKeydown}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#show}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#handleKeydown}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#restoreFocus}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').ensureInitialWindowVisible}
+	 * @used-by {@link createElectronHarness}
 	 */
 	focus() { this.focused = true; }
 	/**
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').patchWindowTitle}
-	 * @used-by {@link import('./main-debugger-bridge.js').installMainDebuggerBridge}
+	 * @used-by {@link createElectronHarness}
 	 */
 	getTitle() { return this.title; }
 	// 2026-12-14 "Collapse unseen folders on initial load when no saved view state exists": https://github.com/dmitry-ai/antigravity-addons/issues/85
 	// 2026-12-14 "Implement expanded whitelist schema v3 for Folders view state": https://github.com/dmitry-ai/antigravity-addons/issues/88
 	/**
-	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#hasProject)
-	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#validateProjects)
-	 * @used-by {@link import('../Folders/architecture.test.js')}
-	 * @used-by {@link import('../Folders/browser-fixture.js').openFixture}
-	 * @used-by {@link import('../Folders/browser.test.js')}
-	 * @used-by {@link import('../Folders/folder-dialogs.js').FolderDialogController#openCreateFolder}
-	 * @used-by {@link import('../Folders/folder-dialogs.js').FolderDialogController#openRenameProject}
-	 * @used-by {@link import('../Folders/folder-dialogs.js').FolderDialogController#populateFolderSelect}
-	 * @used-by {@link import('../Folders/folder-drag.js').SidebarDragController#canDropOnTarget}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#appendFolderTree}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#createFolderTreeRow}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#handleTreeRowKeydown}
-	 * @used-by {@link import('../Folders/folder-menu.js').FolderMenuController#openConversationMenu}
-	 * @used-by {@link import('../Folders/folder-menu.js').folderPickerModel}
-	 * @used-by {@link import('../Folders/folder-picker.test.js')}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderConversationRow}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderProjectRow}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#renderRow}
-	 * @used-by {@link import('../Folders/folders-client.js').FolderTreeRenderer#reveal}
-	 * @used-by {@link import('../Folders/folders-client.js').FoldersView#getFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#addFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#assignProject}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#findFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#listAll}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#listProjects}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#loadAntigravityProjects}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#moveFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#removeFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#renameFolder}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#resolveProject}
-	 * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#unassignProject}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderActionDispatcher#addFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderActionDispatcher#findFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderActionDispatcher#moveFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderActionDispatcher#removeFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderActionDispatcher#renameFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#appendProjectRows}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#indexProjects}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#isVisibleProject}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#markActiveFolders}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#sortCollections}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#visitFolder}
-	 * @used-by {@link import('../Folders/folders-model.js').compare}
-	 * @used-by {@link import('../Folders/folders-model.js').getDescendantIds}
-	 * @used-by {@link import('../Folders/folders-model.js').getFolderPath}
-	 * @used-by {@link import('../Folders/folders-model.js').indexTree}
-	 * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
-	 * @used-by {@link import('../Multi-Account/launcher.js').childEnvironment}
-	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
-	 * @used-by {@link import('../Multi-Account/launcher.js').prepareProfile}
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').configureSecondaryProfile}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js')} (configureProtocolHandler)
-	 * @used-by {@link import('../Multi-Account/profile-manager.js').ProfileProvisioner#add}
-	 * @used-by {@link import('../Multi-Account/profile-manager.js').ProfileRepository#add}
-	 * @used-by {@link import('../Multi-Account/profile-manager.js').ProfileRepository#upsert}
-	 * @used-by {@link import('../Multi-Account/profile-manager.js').sortProfiles}
-	 * @used-by {@link import('../Multi-Account/profile-manager.test.js')}
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#blockForSiblings)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#constructor)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#handleInstall)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#handleQuitAndInstall)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#recordDeferredUpdate)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#showDeferredDialog)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#spawnManagedUpdate)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#status)
-	 * @used-by {@link import('../Multi-Account/update-runner.js').UpdateRunner#run}
-	 * @used-by {@link import('../Multi-Account/update-state.js').activeSiblingProfiles}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').installWindowIdentity}
-	 * @used-by {@link import('../Titlebar-Badges/badges.test.js')}
-	 * @used-by {@link import('./cdp-client.js').CDP#constructor}
-	 * @used-by {@link import('./cdp-client.js').MainDebuggerClient#call}
-	 * @used-by {@link import('./cdp-client.js').MainDebuggerClient#close}
-	 * @used-by {@link import('./cdp-client.js').MainDebuggerClient#evaluate}
-	 * @used-by {@link import('./cdp-client.js').MainDebuggerClient#open}
-	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
-	 * @used-by {@link import('./cdp-companion.js').Companion#bootstrap}
-	 * @used-by {@link import('./cdp-companion.js').Companion#handleRequest}
-	 * @used-by {@link import('./cdp-companion.js').Companion#loadModules}
-	 * @used-by {@link import('./cdp-companion.js').Companion#tick}
-	 * @used-by {@link import('./main-debugger-bridge.js').installMainDebuggerBridge}
-	 * @used-by {@link import('./profile-endpoints.js').probeProfileEndpoint}
-	 * @used-by {@link import('./profiles.js').validateProfilesConfig}
-	 * @used-by {@link import('./registry.js').discover}
-	 * @used-by {@link import('./runtime-health.js').buildInspectExpression}
-	 * @used-by {@link import('./runtime-health.js').inspectRuntime}
-	 * @used-by {@link import('./test-cdp-runtime.js')}
-	 * @used-by {@link import('./test-registry.js')}
-	 * @used-by {@link import('./upgrade-runtime.js').run}
+	 * @used-by {@link createElectronHarness}
 	 */
 	get id() {
 		if (this.destroyed) {
@@ -186,36 +85,27 @@ class MockBaseWindow extends EventEmitter {
 		return this._id;
 	}
 	/**
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').ensureInitialWindowVisible}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').allWindows}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').installWindowIdentity}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').patchWindowTitle}
-	 * @used-by {@link import('./main-debugger-bridge.js').installMainDebuggerBridge}
+	 * @used-by {@link createElectronHarness}
 	 */
 	isDestroyed() { return this.destroyed; }
 	/**
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').ensureInitialWindowVisible}
+	 * @used-by {@link createElectronHarness}
 	 */
 	isMinimized() { return this.minimized; }
 	/**
-	 * @used-by {@link import('../Folders/architecture.test.js')}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
-	 * @used-by {@link import('./test-cdp-runtime.js')}
+	 * @used-by {@link createElectronHarness}
 	 */
 	restore() { this.minimized = false; }
 	/**
-	 * @used-by {@link import('../Multi-Account/window-identity.js').installWindowIdentity}
+	 * @used-by {@link createElectronHarness}
 	 */
 	setAppDetails(details) { this.appDetails = details; }
 	/**
-	 * @used-by {@link import('../Multi-Account/window-identity.js').installWindowIdentity}
+	 * @used-by {@link createElectronHarness}
 	 */
 	setIcon(icon) { this.icon = icon; }
 	/**
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
-	 * @used-by {@link import('../Multi-Account/window-identity.js').patchWindowTitle}
+	 * @used-by {@link createElectronHarness}
 	 */
 	setTitle(title) { this.title = title; }
 	/**
@@ -225,7 +115,16 @@ class MockBaseWindow extends EventEmitter {
 }
 /**
  * @used-by {@link import('../Multi-Account/launcher.test.js')}
- * @used-by {@link import('./test-helpers.js')}
+ * @uses {@link MockBaseWindow#destroy}
+ * @uses {@link MockBaseWindow#focus}
+ * @uses {@link MockBaseWindow#getTitle}
+ * @uses {@link MockBaseWindow#id}
+ * @uses {@link MockBaseWindow#isDestroyed}
+ * @uses {@link MockBaseWindow#isMinimized}
+ * @uses {@link MockBaseWindow#restore}
+ * @uses {@link MockBaseWindow#setAppDetails}
+ * @uses {@link MockBaseWindow#setIcon}
+ * @uses {@link MockBaseWindow#setTitle}
  */
 const createElectronHarness = ({codeRoot = '', desktop = null, homedir = null, installerPath = '', overrides = {}, realModules = false, version = '2.29.1', windows = []} = {}) => {
 	const app = new EventEmitter();
@@ -292,7 +191,6 @@ const createElectronHarness = ({codeRoot = '', desktop = null, homedir = null, i
 /**
  * @used-by {@link import('../Folders/architecture.test.js')}
  * @used-by {@link import('../Folders/folder-picker.test.js')}
- * @used-by {@link import('./test-helpers.js')}
  */
 const createMockDocument = () => {
 	const makeNode = tag => {
@@ -369,7 +267,6 @@ const createMockDocument = () => {
  * @used-by {@link import('../Multi-Account/skills-manifest.test.js')} (fixture)
  * @used-by {@link import('./test-cdp-runtime.js')}
  * @used-by {@link import('./test-cdp-runtime.js')} (fixture)
- * @used-by {@link import('./test-helpers.js')}
  * @used-by {@link import('./test-registry.js')}
  * @used-by {@link import('./test-registry.js')} (fixture)
  */
@@ -385,12 +282,10 @@ const createTempDir = (context, prefix = 'antigravity-test-') => {
 };
 /**
  * @used-by {@link import('../Folders/architecture.test.js')}
- * @used-by {@link import('./test-helpers.js')}
  */
 const encodeConnectFrame = value => ConnectSummaryStream.encodeFrame(value);
 /**
  * @used-by {@link createMockDocument}
- * @used-by {@link import('./test-helpers.js')}
  */
 const matchesSelector = (el, selector) => {
 	const role = el?.attributes?.role;
@@ -402,7 +297,6 @@ const matchesSelector = (el, selector) => {
 };
 /**
  * @used-by {@link import('./test-cdp-runtime.js')}
- * @used-by {@link import('./test-helpers.js')}
  */
 const mockProfileEndpoints = (context, root, ports = {Antigravity: '10001'}) => {
 	const roaming = path.join(root, 'roaming');
@@ -415,7 +309,6 @@ const mockProfileEndpoints = (context, root, ports = {Antigravity: '10001'}) => 
 };
 /**
  * @used-by {@link import('./test-cdp-runtime.js')}
- * @used-by {@link import('./test-helpers.js')}
  * @used-by {@link mockProfileEndpoints}
  */
 const withEnv = (context, entries) => {

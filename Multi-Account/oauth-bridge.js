@@ -1,7 +1,7 @@
 // 2026-10-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 /**
  * @used-by {@link OAuthBridge#poll}
- * @used-by {@link import('./oauth-bridge.js')}
+ * @used-by {@link import('./launcher.test.js')}
  */
 const callbackCode = (targets, pending) => {
 	let r = null;
@@ -46,8 +46,8 @@ const {resolveModule} = require('./update-state');
 // https://github.com/dmitry-ai/antigravity-addons/issues/52
 const EMPTY_SHELL_EXPRESSION = "document.readyState==='complete'&&!window.__APP_CONFIG__&&!document.body.innerText.trim()&&![...document.querySelectorAll('[contenteditable=true],textarea,input')].some(x=>(x.innerText||x.value||'').trim())";
 /**
+ * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./main-bootstrap.js').configureSecondaryProfile}
- * @used-by {@link import('./oauth-bridge.js')}
  */
 const refreshInitialPage = async ({appRequire, delayMs = 1500, id, userDataDir}) => {
 	if ('A0' === id || !/^A\d+$/.test(id || '')) {
@@ -103,6 +103,7 @@ const refreshInitialPage = async ({appRequire, delayMs = 1500, id, userDataDir})
 class OAuthBridge {
 	// 2026-11-28 "Remove hardcoded A6 profile defaults from OAuthBridge and launchers": https://github.com/dmitry-ai/antigravity-addons/issues/76
 	/**
+	 * @used-by {@link import('./launcher.test.js')}
 	 * @used-by {@link import('./main-bootstrap.js').configureSecondaryProfile}
 	 */
 	constructor({child, chromePort, open, profileId = 'secondary profile', report = () => {}, request = globalThis.fetch, onAuthenticated = () => {}, expectedEmail}) {
@@ -184,6 +185,7 @@ class OAuthBridge {
 	}
 	/**
 	 * @used-by {@link OAuthBridge#consume}
+	 * @used-by {@link import('./launcher.test.js')}
 	 */
 	async start(url) {
 		const redirect = new URL(url.searchParams.get('redirect_uri'));
@@ -275,6 +277,7 @@ class OAuthBridge {
 	}
 	/**
 	 * @used-by {@link OAuthBridge#constructor}
+	 * @used-by {@link import('./launcher.test.js')}
 	 */
 	dispose() {
 		this.stopped = true;

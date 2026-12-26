@@ -56,10 +56,6 @@ class FolderStorageClient {
 	// https://github.com/dmitry-ai/antigravity-addons/issues/38
 	/**
 	 * @used-by {@link FoldersView#notifyUpdate}
-	 * @used-by {@link import('../Multi-Account/launcher.test.js')}
-	 * @used-by {@link import('../Multi-Account/update-guard.js')}
-	 * @used-by {@link import('../Multi-Account/update-runner.js').parseCliOptions}
-	 * @used-by {@link import('../Multi-Account/update-runner.js')}
 	 */
 	applyUpdate(view, newData, revision = '') {
 		const alreadyApplied = Boolean(revision && revision === this.state.revision);
@@ -322,6 +318,7 @@ class FolderTreeRenderer {
 	 * @used-by {@link FolderTreeRenderer#handleKeydown}
 	 * @used-by {@link FolderTreeRenderer#reveal}
 	 * @used-by {@link FolderTreeRenderer#toggleNativeMode}
+	 * @used-by {@link FoldersView#render}
 	 */
 	render() {
 		const v = this.view;
@@ -604,6 +601,8 @@ class FoldersView {
 		}, true);
 	}
 	/**
+	 * @used-by {@link FolderTreeRenderer#buildToolbar}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateFolder}
 	 * @used-by {@link import('./folder-picker.test.js')}
 	 * @uses {@link FolderTreeRenderer#detectCurrentFolderId}
 	 */
@@ -612,7 +611,7 @@ class FoldersView {
 	}
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
 	 * @used-by {@link import('./folder-picker.test.js')}
 	 * @uses {@link import('./folder-dialogs.js').FolderDialogController#close}
 	 */
@@ -820,10 +819,9 @@ class FoldersView {
 	}
 	/**
 	 * @used-by {@link FoldersView#constructor}
-	 * @used-by {@link createReadConfig}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
 	 * @used-by {@link import('./cdp-runtime.js')} (createFoldersRuntime)
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
 	 */
 	notifyUpdate(newData, revision = '') {
 		this.storage.applyUpdate(this, newData, revision);
@@ -838,6 +836,13 @@ class FoldersView {
 	}
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateFolder}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateProject}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openRenameFolder}
+	 * @used-by {@link import('./folder-drag.js').SidebarDragController#executeDrop}
+	 * @used-by {@link import('./folder-menu.js').FolderMenuController#openFolderMenu}
+	 * @used-by {@link import('./folder-menu.js').FolderMenuController#openMoveFolderMenu}
+	 * @used-by {@link import('./folder-menu.js').openProjectContextMenu}
 	 * @used-by {@link import('./folder-picker.test.js')}
 	 */
 	postAction(action, payload = {}) {
@@ -861,9 +866,9 @@ class FoldersView {
 	/**
 	 * @used-by {@link FoldersView#constructor}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
+	 * @used-by {@link import('./cdp-runtime.js').reportExpression}
 	 * @used-by {@link import('./cdp-runtime.js')} (createFoldersRuntime)
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
-	 * @used-by {@link import('./cdp-runtime.js')} (reportExpression)
 	 */
 	reportAction(error) {
 		this.updateStatus('action', error);
@@ -893,17 +898,21 @@ class FoldersView {
 	}
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateProject}
 	 * @uses {@link FolderTreeRenderer#reveal}
 	 */
 	reveal(projectId, folderId) {
 		this.renderer.reveal(projectId, folderId);
 	}
 	/**
+	 * @used-by {@link FolderTreeRenderer#buildPanel}
+	 * @used-by {@link FolderTreeRenderer#render}
 	 * @used-by {@link FoldersView#constructor}
 	 * @used-by {@link FoldersView#handleProjects}
 	 * @used-by {@link FoldersView#handleSummaries}
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openModal}
 	 */
 	schedule() {
 		if (!this.paintTimer) {
@@ -949,7 +958,6 @@ class FoldersView {
 	 * @used-by {@link FolderTreeRenderer#handleKeydown}
 	 * @used-by {@link FolderTreeRenderer#renderFolderRow}
 	 * @used-by {@link FolderTreeRenderer#renderRow}
-	 * @used-by {@link FolderTreeRenderer#toggleNativeMode}
 	 */
 	toggle(row) {
 		this.state.expanded.has(row.key) ? this.state.expanded.delete(row.key) : this.state.expanded.add(row.key);
@@ -975,7 +983,7 @@ class FoldersView {
 	 * @used-by {@link FoldersView#reportAction}
 	 * @used-by {@link FoldersView#start}
 	 * @used-by {@link import('./architecture.test.js')}
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
 	 * @used-by {@link import('./folder-menu.js').FolderMenuController#openConversationMenu}
 	 */
 	updateStatus(channel, error) {
@@ -995,7 +1003,6 @@ class FoldersView {
 }
 /**
  * @used-by {@link import('./architecture.test.js')}
- * @used-by {@link import('./folders-client.js')}
  */
 const createReadConfig = ({model = defaultModel, onUpdate, state, status, view, window: win}) => {
 	const client = new FolderStorageClient({model, onStatus: status, onUpdate: onUpdate || ((data, revision) => view?.notifyUpdate?.(data, revision)), state, window: win});
@@ -1005,8 +1012,7 @@ const createReadConfig = ({model = defaultModel, onUpdate, state, status, view, 
 // "Merge Folders browser UI layer (folders-client.js + folders-view.js) and purge dead v1 Less selectors":
 // https://github.com/dmitry-ai/antigravity-addons/issues/34
 /**
- * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
- * @used-by {@link import('./folders-client.js')}
+ * @used-by {@link import('./cdp-runtime.js').rendererSource}
  */
 const installFoldersView = () => {
 	let r;

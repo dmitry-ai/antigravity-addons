@@ -46,7 +46,11 @@ class CDP {
 		});
 	}
 	/**
+	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
 	 * @used-by {@link import('./cdp-client.js')}
+	 * @used-by {@link import('./profile-endpoints.js')}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	static async open(url) {
@@ -68,6 +72,9 @@ class CDP {
 		return new CDP(socket);
 	}
 	/**
+	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	on(event, handler) {
@@ -77,6 +84,10 @@ class CDP {
 	}
 	/**
 	 * @used-by {@link CDP#evaluate}
+	 * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
+	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
 	 */
 	call(method, params = {}, timeout = 5000) {
 		return this.closed ? Promise.reject(Error('CDP disconnected')) : new Promise((resolve, reject) => {
@@ -90,6 +101,9 @@ class CDP {
 		});
 	}
 	/**
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	async evaluate(expression) {
@@ -103,6 +117,12 @@ class CDP {
 	// "Close underlying V8 inspector WebSocket on MainDebuggerClient disconnect":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/56
 	/**
+	 * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
+	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	close() {
@@ -151,6 +171,7 @@ class MainDebuggerClient {
 		}
 	}
 	/**
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	static async open(target, {cdpFactory = url => CDP.open(url), ownerKey = null, readOnly = false} = {}) {
@@ -176,6 +197,8 @@ class MainDebuggerClient {
 		}
 	}
 	/**
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	on(event, handler) {
@@ -226,6 +249,9 @@ class MainDebuggerClient {
 	}
 	/**
 	 * @used-by {@link MainDebuggerClient#evaluate}
+	 * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
 	 */
 	async call(method, params = {}, timeout = 5000) {
 		if (this.closed) {
@@ -235,6 +261,7 @@ class MainDebuggerClient {
 		return this.evalInspector(expr, timeout);
 	}
 	/**
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
 	 * @used-by {@link openTargetSession}
 	 */
 	async evaluate(expression, timeout = 5000) {
@@ -252,6 +279,10 @@ class MainDebuggerClient {
 		return response?.result?.value;
 	}
 	/**
+	 * @used-by {@link import('../Multi-Account/launcher.js').activateExisting}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
+	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
 	 */
 	close() {
@@ -287,7 +318,6 @@ class MainDebuggerClient {
  * @used-by {@link import('../Multi-Account/launcher.js')}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
- * @used-by {@link import('./cdp-client.js')}
  * @used-by {@link import('./cdp-companion.js').Companion#attach}
  * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./runtime-health.js').inspectRuntime}

@@ -26,6 +26,7 @@ class FoldersCliManager {
 		Object.assign(this, {configPath, fs: fileSystem, logger, projectsDir, revisions: new WeakMap()});
 	}
 	/**
+	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-manager.js')}
 	 */
 	addFolder(input, parentQuery = null, color = '#10b981', configPath = this.configPath) {
@@ -56,6 +57,7 @@ class FoldersCliManager {
 		});
 	}
 	/**
+	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-manager.js')}
 	 */
 	assignProject(projQuery, folderQuery, configPath = this.configPath) {
@@ -385,9 +387,8 @@ class FoldersCliManager {
 // https://github.com/dmitry-ai/antigravity-addons/issues/44
 /**
  * @used-by {@link FoldersCliManager#writeConfig}
+ * @used-by {@link import('./cdp-runtime.js').FoldersStore#dispatch}
  * @used-by {@link import('./cdp-runtime.js')}
- * @used-by {@link import('./cdp-runtime.js')} (FoldersStore#dispatch)
- * @used-by {@link import('./folders-manager.js')}
  */
 const persistConfig = (configPath, data, {expectedHash, fs: fileSystem = fs, validate = true} = {}) => {
 	if (validate) {
@@ -408,7 +409,6 @@ const persistConfig = (configPath, data, {expectedHash, fs: fileSystem = fs, val
 };
 /**
  * @used-by {@link FoldersCliManager#addFolder}
- * @used-by {@link import('./folders-manager.js')}
  */
 const slugify = name => 'folder-' + name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
 const defaultManager = new FoldersCliManager();

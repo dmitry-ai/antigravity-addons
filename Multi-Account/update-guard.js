@@ -105,6 +105,7 @@ class UpdateGuard {
 		return this.electron.app?.getVersion?.() || '0.0.0';
 	}
 	/**
+	 * @used-by {@link UpdateGuard#install}
 	 * @used-by {@link import('./launcher.test.js')}
 	 */
 	dispose() {
@@ -237,8 +238,6 @@ class UpdateGuard {
 		contents?.on?.('focus', this.onClearQuitting);
 	}
 	/**
-	 * @used-by {@link UpdateGuard#dispose}
-	 * @used-by {@link UpdateGuard#patchAutoUpdater}
 	 * @used-by {@link import('./launcher.test.js')}
 	 * @used-by {@link installUpdateGuard}
 	 */
@@ -422,14 +421,7 @@ class UpdateGuard {
 		return r;
 	}
 	/**
-	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (AntigravityAdapter#rpc)
-	 * @used-by {@link import('../Folders/antigravity-adapter.js')} (ConnectSummaryStream#readOnce)
-	 * @used-by {@link import('../Folders/browser.test.js')}
-	 * @used-by {@link import('../Folders/folders-model.js').FolderRowBuilder#conversationRow}
-	 * @used-by {@link import('../Folders/folders-model.js').active}
-	 * @used-by {@link import('../Upgrade/upgrade.js')}
 	 * @used-by {@link import('./launcher.test.js')}
-	 * @used-by {@link import('./profile-manager.test.js')}
 	 */
 	status() {
 		return {

@@ -3,27 +3,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {writeFileAtomic} = require('../Upgrade/process-io');
 /**
- * @used-by {@link import('./skills-manifest.js')}
  * @used-by {@link validate}
  */
 const object = value => value && 'object' === typeof value && !Array.isArray(value);
 /**
  * @used-by {@link canonical}
- * @used-by {@link import('./skills-manifest.js')}
  */
 const identity = value => 'win32' === process.platform ? value.toLowerCase() : value;
 /**
  * @used-by {@link ensureSharedSkills}
- * @used-by {@link import('./skills-manifest.js')}
  */
 const canonical = value => identity(fs.realpathSync(value));
 /**
  * @used-by {@link ensureSharedSkills}
- * @used-by {@link import('./skills-manifest.js')}
  */
 const location = (filename, value) => path.resolve('.agents' === path.basename(path.dirname(filename)) ? path.dirname(path.dirname(filename)) : path.dirname(filename), value);
 /**
- * @used-by {@link import('./skills-manifest.js')}
  * @used-by {@link read}
  */
 const validate = (manifest, filename) => {
@@ -51,7 +46,6 @@ const validate = (manifest, filename) => {
 };
 /**
  * @used-by {@link ensureSharedSkills}
- * @used-by {@link import('./skills-manifest.js')}
  */
 const read = filename => {
 	let data;
@@ -77,7 +71,6 @@ const read = filename => {
 /**
  * @used-by {@link import('./launcher.js').prepareProfile}
  * @used-by {@link import('./launcher.js')}
- * @used-by {@link import('./skills-manifest.js')}
  */
 const ensureSharedSkills = (filename, skillsRoot) => {
 	filename = path.resolve(filename);

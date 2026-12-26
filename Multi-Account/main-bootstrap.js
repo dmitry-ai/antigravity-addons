@@ -15,7 +15,6 @@ const defaultWindowIdentity = require('./window-identity');
 /**
  * @used-by {@link import('./launcher.js').buildBootstrapExpression}
  * @used-by {@link import('./launcher.test.js')}
- * @used-by {@link import('./main-bootstrap.js')}
  */
 const bootstrap = (appRequire, config) => {
 	const codeRoot = config.codeRoot || __dirname;
@@ -128,7 +127,6 @@ const bootstrap = (appRequire, config) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/52
 /**
  * @used-by {@link bootstrap}
- * @used-by {@link import('./main-bootstrap.js')}
  */
 const configureProtocolHandler = ({app, codeRoot, config, isPrimary}) => {
 	if ('function' !== typeof app?.setAsDefaultProtocolClient) {
@@ -154,7 +152,6 @@ const configureProtocolHandler = ({app, codeRoot, config, isPrimary}) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
 /**
  * @used-by {@link bootstrap}
- * @used-by {@link import('./main-bootstrap.js')}
  * @uses {@link import('./oauth-bridge.js').OAuthBridge#constructor}
  * @uses {@link import('./oauth-bridge.js').refreshInitialPage}
  * @uses {@link import('./window-identity.js').installWindowIdentity}
@@ -233,7 +230,6 @@ const configureSecondaryProfile = ({app, appRequire, codeRoot, config, processes
 // https://github.com/dmitry-ai/antigravity-addons/issues/50
 /**
  * @used-by {@link bootstrap}
- * @used-by {@link import('./main-bootstrap.js')}
  */
 const ensureInitialWindowVisible = ({app, appRequire, BaseWindow}) => {
 	globalThis.__ANTIGRAVITY_INITIAL_WINDOW__?.dispose?.();
@@ -291,7 +287,6 @@ const ensureInitialWindowVisible = ({app, appRequire, BaseWindow}) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/22
 /**
  * @used-by {@link bootstrap}
- * @used-by {@link import('./main-bootstrap.js')}
  * @used-by {@link import('./main-bootstrap.test.js')}
  * @uses {@link import('./window-identity.js').allWindows}
  */

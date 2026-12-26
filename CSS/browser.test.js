@@ -36,7 +36,6 @@ const {chromium} = resolvePlaywright();
 const {styleSheet: cssStyleSheet} = require('./cdp-runtime');
 /**
  * @used-by {@link getBrowser}
- * @used-by {@link import('./browser.test.js')}
  */
 const resolveLaunchOptions = () => {
 	let r = {args: BROWSER_ARGS, headless: true};
@@ -75,7 +74,6 @@ const resolveLaunchOptions = () => {
 };
 let sharedBrowser = null;
 /**
- * @used-by {@link import('./browser.test.js')}
  * @used-by {@link openFixture}
  */
 const getBrowser = async () => {
@@ -168,7 +166,6 @@ html, body, #root { height: 100%; margin: 0; font-family: system-ui, sans-serif;
 /**
  * @used-by {@link buildConversationHtml}
  * @used-by {@link buildHomeHtml}
- * @used-by {@link import('./browser.test.js')}
  */
 const buildComposerMarkup = ({attachments = 0, text = '', topToolbar = false} = {}) => {
 	const topBarHtml = topToolbar

@@ -27,6 +27,7 @@ class FolderActionDispatcher {
 	}
 	/**
 	 * @used-by {@link applyAction}
+	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	apply() {
 		const handlers = {'add-folder': () => this.addFolder(), 'assign-project': () => this.assignProject(), 'move-folder': () => this.moveFolder(), 'remove-folder': () => this.removeFolder(), 'rename-folder': () => this.renameFolder(), 'save-config': () => {}, 'unassign-project': () => this.unassignProject()};
@@ -136,23 +137,6 @@ class FolderRowBuilder {
 	/**
 	 * @used-by {@link FolderRowBuilder#indexProjects}
 	 * @used-by {@link FolderRowBuilder#indexSummaries}
-	 * @used-by {@link import('../Titlebar-Badges/browser.test.js')} (openFixture)
-	 * @used-by {@link import('../Upgrade/test-helpers.js').createMockDocument}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateFolder}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openCreateProject}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openModal}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openText}
-	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#populateFolderSelect}
-	 * @used-by {@link import('./folder-menu.js').FolderMenuController#appendFolderTree}
-	 * @used-by {@link import('./folder-menu.js').FolderMenuController#show}
-	 * @used-by {@link import('./folder-picker.test.js')}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#buildPanel}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#renderConversationRow}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#renderFolderRow}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#renderProjectRow}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#renderRow}
-	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#syncFaultBanner}
-	 * @used-by {@link import('./folders-client.js').FoldersView#element}
 	 */
 	append(map, key, value) {
 		if (!map.has(key)) {
@@ -347,22 +331,20 @@ class FolderRowBuilder {
 /**
  * @used-by {@link FolderRowBuilder#conversationRow}
  * @used-by {@link FolderRowBuilder#indexSummaries}
- * @used-by {@link import('./folders-model.js')}
  */
 const active = summary => !!(summary.hasRunningSubagents || summary.notFullyIdle || summary.hasActiveChildren || /RUNNING|GENERATING|STREAMING|QUEUED|PENDING/.test(summary.status || ''));
 /**
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js').openFixture}
  * @used-by {@link import('./browser-fixture.js')}
+ * @used-by {@link import('./cdp-runtime.js').FoldersStore#dispatch}
  * @used-by {@link import('./cdp-runtime.js')}
- * @used-by {@link import('./cdp-runtime.js')} (FoldersStore#dispatch)
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#addFolder}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#assignProject}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#moveFolder}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#removeFolder}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#renameFolder}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#unassignProject}
- * @used-by {@link import('./folders-model.js')}
  */
 const applyAction = (original, action) => new FolderActionDispatcher(original, action).apply();
 // 2026-10-28
@@ -370,7 +352,6 @@ const applyAction = (original, action) => new FolderActionDispatcher(original, a
 // https://github.com/dmitry-ai/antigravity-addons/issues/10
 /**
  * @used-by {@link import('./architecture.test.js')}
- * @used-by {@link import('./folders-model.js')}
  */
 const applySummaryUpdate = (current, message) => {
 	if (!message || 'object' !== typeof message || Array.isArray(message)) {
@@ -400,7 +381,6 @@ const applySummaryUpdate = (current, message) => {
 /**
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#listAll}
- * @used-by {@link import('./folders-model.js')}
  */
 const buildRows = options => new FolderRowBuilder(options).build();
 /**
@@ -414,7 +394,6 @@ const compare = (a, b) => collator.compare(a.name || '', b.name || '') || a.id.l
 // https://github.com/dmitry-ai/antigravity-addons/issues/24
 /**
  * @used-by {@link import('./folders-manager.js')}
- * @used-by {@link import('./folders-model.js')}
  */
 const getDescendantIds = (folderId, folders = []) => {
 	const r = new Set();
@@ -431,9 +410,9 @@ const getDescendantIds = (folderId, folders = []) => {
 	return r;
 };
 /**
+ * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./folders-manager.js').FoldersCliManager#listProjects}
  * @used-by {@link import('./folders-manager.js')}
- * @used-by {@link import('./folders-model.js')}
  */
 const getFolderPath = (folderId, folders = []) => {
 	const parts = [];
@@ -453,7 +432,6 @@ const getFolderPath = (folderId, folders = []) => {
  * @used-by {@link getDescendantIds}
  * @used-by {@link getFolderPath}
  * @used-by {@link import('./folder-menu.js').folderPickerModel}
- * @used-by {@link import('./folders-model.js')}
  * @used-by {@link validateFolders}
  */
 const indexTree = (folders = [], {compare: cmp = compare, excludedIds = null, sort = false, validate = false} = {}) => {
@@ -508,18 +486,15 @@ const indexTree = (folders = [], {compare: cmp = compare, excludedIds = null, so
 };
 /**
  * @used-by {@link FolderRowBuilder#conversationRow}
- * @used-by {@link import('./folders-model.js')}
  */
 const summaryName = summary => summary.annotations?.title || summary.summary || 'New conversation';
 /**
  * @used-by {@link FolderRowBuilder#indexSummaries}
  * @used-by {@link FolderRowBuilder#isVisibleSummary}
- * @used-by {@link import('./folders-model.js')}
  */
 const summaryProject = summary => summary.trajectoryMetadata?.projectId || null;
 /**
  * @used-by {@link FolderRowBuilder#sortCollections}
- * @used-by {@link import('./folders-model.js')}
  */
 const timestamp = value => 'string' === typeof value
 	? Date.parse(value) || 0
@@ -531,10 +506,9 @@ const timestamp = value => 'string' === typeof value
 // https://github.com/dmitry-ai/antigravity-addons/issues/31
 /**
  * @used-by {@link FolderActionDispatcher#apply}
+ * @used-by {@link import('./cdp-runtime.js').FoldersStore#reload}
  * @used-by {@link import('./cdp-runtime.js')}
- * @used-by {@link import('./cdp-runtime.js')} (FoldersStore#reload)
  * @used-by {@link import('./folders-manager.js').persistConfig}
- * @used-by {@link import('./folders-model.js')}
  * @used-by {@link import('./verify.js')}
  */
 const validateConfig = data => {
@@ -554,7 +528,6 @@ const validateConfig = data => {
 };
 /**
  * @used-by {@link import('./folders-manager.js')}
- * @used-by {@link import('./folders-model.js')}
  * @used-by {@link validateConfig}
  */
 const validateFolders = folders => indexTree(folders, {validate: true}).byId;

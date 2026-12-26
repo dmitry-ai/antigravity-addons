@@ -5,7 +5,6 @@ const defaultModel = require('./folders-model');
 const ALLOWED_RPC_METHODS = new Set(['CreateProject', 'ListProjects', 'ReadProjects', 'UpdateConversationAnnotations', 'UpdateProject']);
 /**
  * @used-by {@link ProfileRpcProxy#ensureSession}
- * @used-by {@link import('./profile-rpc-proxy.js')}
  */
 const isLoopbackOrigin = origin => {
 	let r = false;
@@ -148,8 +147,6 @@ class ProfileRpcProxy {
 		};
 	}
 	/**
-	 * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#tick}
-	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./cdp-runtime.js')} (createFoldersRuntime)
 	 */
 	syncProfiles(activeProfileIds) {

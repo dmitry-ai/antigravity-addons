@@ -16,7 +16,6 @@ const toolsRoot = path.resolve(__dirname, '..');
  * @used-by {@link import('../Titlebar-Badges/badges.test.js')}
  * @used-by {@link import('./cdp-companion.js').Companion#loadModules}
  * @used-by {@link import('./cdp-companion.js').runtimeVersion}
- * @used-by {@link import('./registry.js')}
  * @used-by {@link import('./runtime-health.js').inspectRuntime}
  * @used-by {@link import('./test-registry.js')}
  * @used-by {@link import('./upgrade-runtime.js').run}
@@ -86,7 +85,6 @@ const discover = (root = toolsRoot) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/6
 /**
  * @used-by {@link discover}
- * @used-by {@link import('./registry.js')}
  */
 const resolveFile = (code, relative) => {
 	const r = path.resolve(code, relative);

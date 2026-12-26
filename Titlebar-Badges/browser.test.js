@@ -33,7 +33,6 @@ const {rendererSource, styleSheet: badgesStyleSheet} = require('./cdp-runtime');
 const BROWSER_ARGS = ['--disable-background-networking', '--disable-renderer-backgrounding', '--no-first-run', '--no-default-browser-check'];
 /**
  * @used-by {@link getBrowser}
- * @used-by {@link import('./browser.test.js')}
  */
 const resolveLaunchOptions = () => {
 	let r = {args: BROWSER_ARGS, headless: true};
@@ -72,7 +71,6 @@ const resolveLaunchOptions = () => {
 };
 let sharedBrowser = null;
 /**
- * @used-by {@link import('./browser.test.js')}
  * @used-by {@link openFixture}
  */
 const getBrowser = async () => {

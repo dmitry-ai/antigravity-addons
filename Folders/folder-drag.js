@@ -11,13 +11,6 @@ class SidebarDragController {
 		Object.assign(this, {view, activeDropEl: null, draggedElement: null, abortController: null});
 	}
 	/**
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js').configureSecondaryProfile}
-	 * @used-by {@link import('../Multi-Account/main-bootstrap.js')} (configureProtocolHandler)
-	 * @used-by {@link import('../Multi-Account/update-guard.js')} (UpdateGuard#patchAutoUpdater)
-	 * @used-by {@link import('../Multi-Account/window-identity.js').patchWindowTitle}
-	 * @used-by {@link import('../Titlebar-Badges/browser.test.js')} (openFixture)
-	 * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
-	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-client.js').FolderTreeRenderer#bindRoot}
 	 */
 	bind(root) {
@@ -80,6 +73,7 @@ class SidebarDragController {
 	}
 	/**
 	 * @used-by {@link SidebarDragController#bind}
+	 * @used-by {@link import('./folders-client.js').FoldersView#dispose}
 	 */
 	dispose() {
 		this.abortController?.abort();
@@ -201,7 +195,6 @@ class SidebarDragController {
 }
 /**
  * @used-by {@link SidebarDragController#canDropOnTarget}
- * @used-by {@link import('./folder-drag.js')}
  * @used-by {@link import('./folder-picker.test.js')}
  */
 const hasDragType = (dataTransfer, type) => Array.from(dataTransfer?.types || []).includes(type);

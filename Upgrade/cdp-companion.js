@@ -17,6 +17,7 @@ const {discoverEndpoints} = require('./profile-endpoints');
  * @used-by {@link import('./runtime-control.js').ensureRunning}
  * @used-by {@link import('./runtime-control.js').stopRuntime}
  * @used-by {@link import('./runtime-control.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  */
 const resolveStateRoot = (env = process.env) => {
 	const explicit = String(env?.ANTIGRAVITY_TOOLS_STATE_DIR || '').trim();
@@ -29,7 +30,7 @@ const binding = '__antigravityToolsCall';
 // https://github.com/dmitry-ai/antigravity-addons/issues/10
 /**
  * @used-by {@link Companion#constructor}
- * @used-by {@link import('./cdp-companion.js')}
+ * @used-by {@link import('../Multi-Account/launcher.test.js')}
  * @used-by {@link import('./runtime-control.js').ensureRunning}
  * @used-by {@link import('./runtime-control.js')}
  * @used-by {@link import('./test-cdp-runtime.js')}
@@ -101,7 +102,6 @@ class Companion {
 	// https://github.com/dmitry-ai/antigravity-addons/issues/12
 	/**
 	 * @used-by {@link Companion#tick}
-	 * @used-by {@link import('./main-debugger-bridge.js').installMainDebuggerBridge}
 	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	async attach(target) {

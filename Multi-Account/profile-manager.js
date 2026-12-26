@@ -13,7 +13,6 @@ const {configFile} = require('./profiles');
 /**
  * @used-by {@link ProfileProvisioner#add}
  * @used-by {@link ProfileRepository#save}
- * @used-by {@link import('./profile-manager.js')}
  */
 const sortProfiles = profiles => [...profiles].sort((a, b) => 'A0' === a.id ? -1 : 'A0' === b.id ? 1 : Number(a.id.slice(1)) - Number(b.id.slice(1)));
 class ProfileRepository {
@@ -27,6 +26,7 @@ class ProfileRepository {
 		this.fs = fileSystem;
 	}
 	/**
+	 * @used-by {@link ProfileProvisioner#add}
 	 * @used-by {@link import('./profile-manager.test.js')}
 	 */
 	add(entry) {
@@ -38,6 +38,8 @@ class ProfileRepository {
 	}
 	// 2026-12-14 "Sync @used-by JSDoc in Multi-Account/profile-manager.js to unblock XREF-GATE": https://github.com/dmitry-ai/antigravity-addons/issues/86
 	/**
+	 * @used-by {@link ProfileProvisioner#add}
+	 * @used-by {@link ProfileProvisioner#list}
 	 * @used-by {@link ProfileRepository#add}
 	 * @used-by {@link ProfileRepository#upsert}
 	 * @used-by {@link import('./profile-manager.test.js')}
@@ -152,7 +154,6 @@ class ProfileProvisioner {
 	}
 }
 /**
- * @used-by {@link import('./profile-manager.js')}
  * @used-by {@link import('./profile-manager.test.js')}
  * @used-by {@link runCli}
  */

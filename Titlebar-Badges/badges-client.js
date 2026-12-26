@@ -25,12 +25,10 @@ const UPDATER_LABELS = {
  * @used-by {@link collectElementText}
  * @used-by {@link extractAnnouncement}
  * @used-by {@link extractBadgeLabel}
- * @used-by {@link import('./badges-client.js')}
  */
 const cleanText = value => String(value || '').replace(/\s+/g, ' ').replace(/\s*→\s*$/, '').trim();
 /**
  * @used-by {@link extractAnnouncement}
- * @used-by {@link import('./badges-client.js')}
  */
 const collectAnnouncementLinks = el => {
 	const r = [];
@@ -45,7 +43,6 @@ const collectAnnouncementLinks = el => {
 };
 /**
  * @used-by {@link extractAnnouncement}
- * @used-by {@link import('./badges-client.js')}
  */
 const collectAnnouncementSegments = (node, dismissButton, out) => {
 	if (!node || node === dismissButton || 'STYLE' === node.tagName || 'SVG' === node.tagName) {
@@ -86,7 +83,6 @@ const collectAnnouncementSegments = (node, dismissButton, out) => {
 };
 /**
  * @used-by {@link extractBadgeLabel}
- * @used-by {@link import('./badges-client.js')}
  */
 const collectElementText = el => {
 	const parts = [];
@@ -122,7 +118,6 @@ const collectElementText = el => {
 };
 /**
  * @used-by {@link extractTitlebarBadges}
- * @used-by {@link import('./badges-client.js')}
  */
 const extractAnnouncement = el => {
 	const dismissButton = el.querySelector('button[aria-label*="Dismiss"], button[aria-label*="dismiss"], button');
@@ -145,7 +140,6 @@ const extractAnnouncement = el => {
 };
 /**
  * @used-by {@link extractTitlebarBadges}
- * @used-by {@link import('./badges-client.js')}
  */
 const extractBadgeLabel = (el, {testId, updaterState}) => {
 	let r = collectElementText(el);
@@ -163,7 +157,6 @@ const extractBadgeLabel = (el, {testId, updaterState}) => {
 /**
  * @used-by {@link TitlebarBadgesController#inspect}
  * @used-by {@link TitlebarBadgesController#sync}
- * @used-by {@link import('./badges-client.js')}
  * @used-by {@link import('./badges.test.js')}
  */
 const extractTitlebarBadges = (doc, {updaterState = null} = {}) => {
@@ -228,7 +221,6 @@ const extractTitlebarBadges = (doc, {updaterState = null} = {}) => {
 /**
  * @used-by {@link extractBadgeLabel}
  * @used-by {@link extractTitlebarBadges}
- * @used-by {@link import('./badges-client.js')}
  */
 const isLoadingBadge = (el, {label = '', testId = '', updaterState = null} = {}) => {
 	const cls = String(el.className || '');
@@ -239,7 +231,6 @@ const isLoadingBadge = (el, {label = '', testId = '', updaterState = null} = {})
 };
 /**
  * @used-by {@link extractTitlebarBadges}
- * @used-by {@link import('./badges-client.js')}
  */
 const isNormalToolbarButton = el => {
 	let r = false;
@@ -251,13 +242,11 @@ const isNormalToolbarButton = el => {
 };
 /**
  * @used-by {@link extractBadgeLabel}
- * @used-by {@link import('./badges-client.js')}
  * @used-by {@link import('./badges.test.js')}
  */
 const labelForUpdaterState = stateType => UPDATER_LABELS[stateType] || null;
 /**
  * @used-by {@link TitlebarBadgesController#sync}
- * @used-by {@link import('./badges-client.js')}
  */
 const signatureFor = badges => JSON.stringify(badges.map(item => ({
 	clickable: item.clickable,
@@ -420,7 +409,8 @@ class TitlebarBadgesController {
 	}
 	/**
 	 * @used-by {@link import('./badges.test.js')}
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
+	 * @used-by {@link installTitlebarBadges}
 	 */
 	dispose() {
 		if (!this.disposed) {
@@ -574,7 +564,7 @@ class TitlebarBadgesController {
 	/**
 	 * @used-by {@link TitlebarBadgesController#schedule}
 	 * @used-by {@link TitlebarBadgesController#start}
-	 * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+	 * @used-by {@link import('./cdp-runtime.js').rendererSource}
 	 */
 	sync() {
 		if (!this.disposed) {
@@ -616,8 +606,7 @@ class TitlebarBadgesController {
 	}
 }
 /**
- * @used-by {@link import('./badges-client.js')}
- * @used-by {@link import('./cdp-runtime.js')} (rendererSource)
+ * @used-by {@link import('./cdp-runtime.js').rendererSource}
  */
 const installTitlebarBadges = (win = globalThis) => {
 	win.__ANTIGRAVITY_TITLEBAR_BADGES__?.dispose?.();

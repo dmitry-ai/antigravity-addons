@@ -14,7 +14,6 @@ const mainBootstrapPath = path.join(__dirname, 'main-bootstrap.js');
 // "Implement same-user isolated profile A6 with headless file-based token storage, OAuth callback bridge, window-identity badge icon, and sidebar section filters":
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link launch}
  */
@@ -93,7 +92,6 @@ const activateExisting = async (profile, options = {}) => {
 // "Break Upgrade and Multi-Account circular dependency, replace bootstrap.toString() with require, and split update-guard.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link launch}
  * @uses {@link import('./main-bootstrap.js').bootstrap}
@@ -138,7 +136,6 @@ const refreshWindowsPath = (r, original, realHome, options = {}) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/7
 // 2026-12-18 "Refresh Windows Path from registry and guarantee PowerShell 7 in Multi-Account launcher": https://github.com/dmitry-ai/antigravity-addons/issues/92
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link spawnOptions}
  */
@@ -163,7 +160,6 @@ const childEnvironment = (profile, original = process.env, options = {}) => {
 // "Fix Desktop launcher starting Antigravity hidden in system tray without opening Hub window":
 // https://github.com/dmitry-ai/antigravity-addons/issues/50
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link launch}
  */
@@ -180,6 +176,7 @@ const spawnOptions = (executable, profile, original = process.env) => ({
 /**
  * @used-by Multi-Account/launch.vbs
  * @used-by {@link import('./launcher.js')}
+ * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./profile-manager.test.js')}
  * @used-by {@link import('./update-runner.js').UpdateRunner#run}
  */
@@ -324,7 +321,6 @@ const launch = async (id, extraArgs = [], options = {}) => {
 	}
 };
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./profile-manager.js')}
  * @used-by {@link import('./skills-manifest.test.js')}
@@ -350,7 +346,7 @@ const prepareProfile = profile => {
 };
 // 2026-11-28 "Remove hardcoded A6 profile defaults from OAuthBridge and launchers": https://github.com/dmitry-ai/antigravity-addons/issues/76
 /**
- * @used-by {@link import('./launcher.js')}
+ * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./profile-manager.js')}
  * @used-by {@link launch}
  */
@@ -392,7 +388,6 @@ const readChromeShortcut = (profile, options = {}) => {
 	};
 };
 /**
- * @used-by {@link import('./launcher.js')}
  * @used-by {@link launch}
  */
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

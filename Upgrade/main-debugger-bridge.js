@@ -12,7 +12,6 @@ const BRIDGE_GLOBAL = '__ANTIGRAVITY_MAIN_DEBUGGER_BRIDGE__';
 const BRIDGE_VERSION = 3;
 const NON_PAGE_TYPES = new Set(['backgroundPage', 'devtools', 'offscreen', 'webview']);
 /**
- * @used-by {@link import('./main-debugger-bridge.js')}
  * @used-by {@link installMainDebuggerBridge}
  * @used-by {@link resolveInspector}
  */
@@ -47,7 +46,6 @@ const resolveAppModule = (appRequire, id) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/57
 /**
  * @used-by {@link deactivateInspector}
- * @used-by {@link import('./main-debugger-bridge.js')}
  */
 const resolveInspector = (appRequire, explicitInspector) => {
 	if (explicitInspector) {
@@ -68,7 +66,6 @@ const resolveInspector = (appRequire, explicitInspector) => {
 /**
  * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js')}
- * @used-by {@link import('./main-debugger-bridge.js')}
  * @used-by {@link installMainDebuggerBridge}
  */
 const deactivateInspector = (appRequire, explicitInspector) => {
@@ -95,7 +92,7 @@ const deactivateInspector = (appRequire, explicitInspector) => {
  * @used-by {@link import('../Multi-Account/main-bootstrap.js')}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
- * @used-by {@link import('./main-debugger-bridge.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  */
 const installMainDebuggerBridge = ({appRequire, electron: explicitElectron, inspector: explicitInspector, utils: explicitUtils} = {}) => {
 	const existing = globalThis[BRIDGE_GLOBAL];
@@ -409,9 +406,9 @@ const installMainDebuggerBridge = ({appRequire, electron: explicitElectron, insp
 /**
  * @used-by {@link import('./cdp-client.js').MainDebuggerClient#open}
  * @used-by {@link import('./cdp-client.js')}
- * @used-by {@link import('./main-debugger-bridge.js')}
  * @used-by {@link import('./profile-endpoints.js').probeProfileEndpoint}
  * @used-by {@link import('./profile-endpoints.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  */
 const ensureRemoteBridge = async (inspectorCdp, {bridgePath = __filename} = {}) => {
 	const expr = `(()=>{const k=${JSON.stringify(BRIDGE_GLOBAL)};if(${BRIDGE_VERSION}===globalThis[k]?.version)return true;const loader='function'===typeof require?require:process.getBuiltinModule('node:module').createRequire(${JSON.stringify(bridgePath)});try{const resolved=loader.resolve(${JSON.stringify(bridgePath)});delete loader.cache?.[resolved];}catch{}return ${BRIDGE_VERSION}===loader(${JSON.stringify(bridgePath)}).installMainDebuggerBridge().version;})()`;

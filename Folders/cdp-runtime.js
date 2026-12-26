@@ -170,9 +170,7 @@ class FoldersStore extends EventEmitter {
 	// https://github.com/dmitry-ai/antigravity-addons/issues/44
 	/**
 	 * @used-by {@link createFoldersRuntime}
-	 * @used-by {@link import('../Upgrade/test-helpers.js').createMockDocument}
 	 * @used-by {@link import('./architecture.test.js')}
-	 * @used-by {@link import('./folder-picker.test.js')}
 	 */
 	dispatch(body) {
 		this.reloadIfChanged();
@@ -201,7 +199,6 @@ class FoldersStore extends EventEmitter {
 	/**
 	 * @used-by {@link FoldersStore#constructor}
 	 * @used-by {@link FoldersStore#reloadIfChanged}
-	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
 	 * @used-by {@link import('./architecture.test.js')}
 	 */
 	reload() {
@@ -264,7 +261,6 @@ class FoldersStore extends EventEmitter {
  * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#loadModules}
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js')}
- * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
  * @uses {@link import('./folders-client.js').FoldersView#notifyUpdate}
  * @uses {@link import('./folders-client.js').FoldersView#reportAction}
@@ -356,7 +352,6 @@ const createFoldersRuntime = ({broadcast, fetch, filename = path.join(__dirname,
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js').openFixture}
  * @used-by {@link import('./browser-fixture.js')}
- * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
  * @uses {@link import('./antigravity-adapter.js').AntigravityAdapter#syncProxy}
  * @uses {@link import('./folders-client.js').FoldersView#dispose}
@@ -386,7 +381,6 @@ const rendererSource = (data, {error = null, revision = '', rpcProxy = false} = 
 };
 /**
  * @used-by {@link createFoldersRuntime}
- * @used-by {@link import('./cdp-runtime.js')}
  * @uses {@link import('./folders-client.js').FoldersView#reportAction}
  */
 const reportExpression = message => `window.__PROJECT_FOLDERS_VIEW__?.reportAction(${JSON.stringify(message)});`;
@@ -397,7 +391,6 @@ const reportExpression = message => `window.__PROJECT_FOLDERS_VIEW__?.reportActi
  * @used-by {@link createFoldersRuntime}
  * @used-by {@link import('./browser-fixture.js').openFixture}
  * @used-by {@link import('./browser-fixture.js')}
- * @used-by {@link import('./cdp-runtime.js')}
  */
 const styleSheet = () => fs.readFileSync(path.join(__dirname, 'folders-view.css'), 'utf8');
 Object.assign(createFoldersRuntime, {FolderViewStateStore, FoldersStore, disposeExpression, filenames, inspectExpression, rendererSource, reportExpression, styleSheet});

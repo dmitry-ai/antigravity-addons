@@ -14,7 +14,6 @@ const watchedNames = new Set([...filenames, 'badges-view.css']);
  * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#loadModules}
  * @used-by {@link import('./badges.test.js')}
  * @used-by {@link import('./browser.test.js')}
- * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
  */
 const createTitlebarBadgesRuntime = ({invalidate, report} = {}) => {
@@ -51,7 +50,6 @@ const createTitlebarBadgesRuntime = ({invalidate, report} = {}) => {
  * @used-by {@link createTitlebarBadgesRuntime}
  * @used-by {@link import('./browser.test.js')}
  * @used-by {@link import('./browser.test.js')} (openFixture)
- * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
  * @uses {@link import('./badges-client.js').TitlebarBadgesController#dispose}
  * @uses {@link import('./badges-client.js').TitlebarBadgesController#sync}
@@ -67,7 +65,6 @@ const rendererSource = () => {
  * @used-by {@link createTitlebarBadgesRuntime}
  * @used-by {@link import('./browser.test.js')}
  * @used-by {@link import('./browser.test.js')} (openFixture)
- * @used-by {@link import('./cdp-runtime.js')}
  * @used-by {@link import('./verify.js')}
  */
 const styleSheet = () => fs.readFileSync(path.join(__dirname, 'badges-view.css'), 'utf8');

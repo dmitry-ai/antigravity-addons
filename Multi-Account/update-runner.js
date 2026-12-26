@@ -12,6 +12,7 @@ const {activeSiblingProfiles, appendGuardLog, clearDeferredManifest, readDeferre
 class UpdateRunner {
 	/**
 	 * @used-by {@link applyUpdate}
+	 * @used-by {@link import('./launcher.test.js')}
 	 * @used-by {@link import('./update-guard.js')}
 	 */
 	constructor(options = {}) {
@@ -39,7 +40,6 @@ class UpdateRunner {
 	}
 	/**
 	 * @used-by {@link applyUpdate}
-	 * @used-by {@link import('../Folders/folders-manager.js')}
 	 * @used-by {@link import('./launcher.test.js')}
 	 */
 	async run() {
@@ -145,12 +145,14 @@ class UpdateRunner {
 	}
 }
 /**
+ * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./update-guard.js')}
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#spawnManagedUpdate)
  * @used-by {@link import('./update-runner.js')}
  */
 const applyUpdate = async (options = {}) => new UpdateRunner(options).run();
 /**
+ * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./update-guard.js')}
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#spawnManagedUpdate)
  * @used-by {@link import('./update-runner.js')}
@@ -184,7 +186,6 @@ const parseCliOptions = (argv = process.argv.slice(2)) => {
 /**
  * @used-by {@link UpdateRunner#run}
  * @used-by {@link import('./update-guard.js')}
- * @used-by {@link import('./update-runner.js')}
  */
 const repairShortcuts = ({codeRoot = __dirname, cp: processes = cp, fs: fileSystem = fs, log = () => {}} = {}) => {
 	let r = false;
@@ -205,7 +206,6 @@ const repairShortcuts = ({codeRoot = __dirname, cp: processes = cp, fs: fileSyst
 };
 /**
  * @used-by {@link UpdateRunner#constructor}
- * @used-by {@link import('./update-runner.js')}
  */
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 if (module === require.main) {

@@ -3,7 +3,6 @@
  * @used-by {@link import('./main-bootstrap.js').listManagedWindows}
  * @used-by {@link import('./update-guard.js')}
  * @used-by {@link import('./update-guard.js')} (UpdateGuard#showDeferredDialog)
- * @used-by {@link import('./window-identity.js')}
  * @used-by {@link installWindowIdentity}
  */
 const allWindows = ({BaseWindow, BrowserWindow, include = []} = {}) => {
@@ -22,7 +21,6 @@ const allWindows = ({BaseWindow, BrowserWindow, include = []} = {}) => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
 /**
  * @used-by {@link import('./main-bootstrap.js').configureSecondaryProfile}
- * @used-by {@link import('./window-identity.js')}
  */
 const installWindowIdentity = (require, config) => {
 	if ('A0' === config.id || !/^A\d+$/.test(config.id || '')) {
@@ -116,7 +114,6 @@ const installWindowIdentity = (require, config) => {
 // "Replace bootstrap.toString() injection with require, deduplicate Electron window hooks, split update-guard.js, and parameterize scripts from profiles.json":
 // https://github.com/dmitry-ai/antigravity-addons/issues/26
 /**
- * @used-by {@link import('./window-identity.js')}
  * @used-by {@link installWindowIdentity}
  */
 const patchWindowTitle = (win, prefix) => {

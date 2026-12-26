@@ -23,7 +23,6 @@ const {readProfiles} = require('./profiles');
  * @used-by {@link import('../Multi-Account/profile-manager.test.js')}
  * @used-by {@link import('./cdp-companion.js').Companion#tick}
  * @used-by {@link import('./cdp-companion.js')}
- * @used-by {@link import('./profile-endpoints.js')}
  * @used-by {@link import('./runtime-health.js').inspectRuntime}
  * @used-by {@link import('./runtime-health.js')}
  */
@@ -34,7 +33,6 @@ const discoverEndpoints = async (options = {}) => Promise.all(readProfiles(optio
 /**
  * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
- * @used-by {@link import('./profile-endpoints.js')}
  * @used-by {@link probeProfileEndpoint}
  */
 const isLocalEndpointSocket = (value, port) => {
@@ -60,7 +58,7 @@ const isLocalEndpointSocket = (value, port) => {
  * @used-by {@link import('../Multi-Account/launcher.js')}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
- * @used-by {@link import('./profile-endpoints.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  */
 const probeProfileEndpoint = async (profile, {candidateFilter = isCandidateTarget, fetch: request = globalThis.fetch, fs: fileSystem = fs, isLockfileHeld: checkLockfile = isLockfileHeld, isPidAlive: checkPid = isPidAlive, openInspector = url => CDP.open(url)} = {}) => {
 	const portFile = profile.portFile || path.join(profile.userDataDir, 'DevToolsActivePort');

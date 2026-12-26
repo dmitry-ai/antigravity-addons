@@ -21,7 +21,6 @@ const BROWSER_ARGS = [
 	'--no-default-browser-check'
 ];
 /**
- * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link resolveLaunchOptions}
  */
 const resolveHeadlessShell = () => {
@@ -50,7 +49,6 @@ const resolveHeadlessShell = () => {
 };
 /**
  * @used-by {@link getSharedBrowser}
- * @used-by {@link import('./browser-fixture.js')}
  */
 const resolveLaunchOptions = () => {
 	let r;
@@ -72,7 +70,6 @@ const resolveLaunchOptions = () => {
 };
 let sharedBrowser = null;
 /**
- * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link openFixture}
  */
 const getSharedBrowser = async () => {
@@ -82,7 +79,6 @@ const getSharedBrowser = async () => {
 	return sharedBrowser;
 };
 /**
- * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link import('./browser.test.js')}
  */
 const closeSharedBrowser = async () => {
@@ -96,7 +92,6 @@ const closeSharedBrowser = async () => {
 // "Replace ASAR/AST patching with external CDP companion daemon, standalone virtualized Folders tree, and LanguageServer RPC adapter for Antigravity 2.27.0+":
 // https://github.com/dmitry-ai/antigravity-addons/issues/10
 /**
- * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link import('./browser.test.js')}
  */
 const openFixture = async ({

@@ -4,7 +4,6 @@
 /**
  * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
  * @used-by {@link import('../Multi-Account/oauth-bridge.js')}
- * @used-by {@link import('./antigravity-shell.js')}
  * @used-by {@link import('./profile-endpoints.js')}
  * @used-by {@link import('./test-antigravity-shell.js')}
  */
@@ -27,7 +26,6 @@ const isCandidateTarget = target => {
 // https://github.com/dmitry-ai/antigravity-addons/issues/11
 const shellProbe = '({product:window.__APP_CONFIG__?.productName,csrf:typeof window.__APP_CONFIG__?.csrfToken,ready:document.readyState,origin:location.origin,appRoot:!!document.querySelector("#root"),nativeStorage:typeof window.nativeStorage?.getItems})';
 /**
- * @used-by {@link import('./antigravity-shell.js')}
  * @used-by {@link import('./cdp-companion.js').Companion#bootstrap}
  * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./runtime-health.js').inspectRuntime}

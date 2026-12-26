@@ -52,6 +52,9 @@ class FolderMenuController {
 	 * @used-by {@link FolderMenuController#createFolderTreeRow}
 	 * @used-by {@link FolderMenuController#createMenuItemRow}
 	 * @used-by {@link FolderMenuController#show}
+	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openModal}
+	 * @used-by {@link import('./folders-client.js').FoldersView#bindGlobalListeners}
+	 * @used-by {@link import('./folders-client.js').FoldersView#dispose}
 	 */
 	close() {
 		this.activeMenu?.remove();
@@ -203,6 +206,8 @@ class FolderMenuController {
 	 * @used-by {@link FolderMenuController#openFolderMenu}
 	 * @used-by {@link FolderMenuController#openMoveFolderMenu}
 	 * @used-by {@link FolderMenuController#openProjectMenu}
+	 * @used-by {@link import('./folder-picker.test.js')}
+	 * @used-by {@link openProjectContextMenu}
 	 */
 	show(x, y, items, title = '') {
 		this.close();
@@ -234,7 +239,6 @@ class FolderMenuController {
  * @used-by {@link FolderMenuController#appendFolderTree}
  * @used-by {@link import('./folder-dialogs.js').FolderDialogController#populateFolderSelect}
  * @used-by {@link import('./folder-dialogs.js')}
- * @used-by {@link import('./folder-menu.js')}
  * @used-by {@link import('./folder-picker.test.js')}
  * @used-by {@link import('./folder-picker.test.js')} (modelFor)
  */
@@ -249,7 +253,6 @@ const folderPickerModel = (foldersSource, selectedId, excludedIds = new Set(), m
 };
 /**
  * @used-by {@link FolderMenuController#openProjectMenu}
- * @used-by {@link import('./folder-menu.js')}
  * @used-by {@link import('./folder-picker.test.js')}
  */
 const openProjectContextMenu = (e, projectId, {showContextMenu, showCreateFolderDialog, view, win = 'undefined' !== typeof window ? window : undefined} = {}) => {
@@ -281,7 +284,6 @@ const openProjectContextMenu = (e, projectId, {showContextMenu, showCreateFolder
 };
 /**
  * @used-by {@link FolderMenuController#position}
- * @used-by {@link import('./folder-menu.js')}
  * @used-by {@link import('./folder-picker.test.js')}
  */
 const positionContextMenu = (menu, viewport = window) => {

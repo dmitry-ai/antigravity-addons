@@ -15,7 +15,6 @@ const VAR_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TOKEN_RE = /\$\$\{|%%|\$\{([^}]*)\}|%([A-Za-z_][A-Za-z0-9_]*)%/g;
 /**
  * @used-by {@link expandPathTemplate}
- * @used-by {@link import('./profiles.js')}
  */
 const lookupEnv = (name, env) => {
 	const upper = name.toUpperCase();
@@ -43,7 +42,6 @@ const lookupEnv = (name, env) => {
 };
 /**
  * @used-by {@link expandPathTemplate}
- * @used-by {@link import('./profiles.js')}
  */
 const normalizeExpandedPath = (raw, preserveTrailingSlash = false) => {
 	if (!raw) {
@@ -63,7 +61,7 @@ const normalizeExpandedPath = (raw, preserveTrailingSlash = false) => {
 	return collapsed;
 };
 /**
- * @used-by {@link import('./profiles.js')}
+ * @used-by {@link import('../Multi-Account/launcher.test.js')}
  * @used-by {@link readProfiles}
  */
 const expandPathTemplate = (raw, vars = {}, {env = process.env, _seen = new Set()} = {}) => {
@@ -119,7 +117,6 @@ const expandPathTemplate = (raw, vars = {}, {env = process.env, _seen = new Set(
 	return normalizeExpandedPath(expanded.replaceAll(ESC_DOLLAR, '${').replaceAll(ESC_PCT, '%'), false);
 };
 /**
- * @used-by {@link import('./profiles.js')}
  * @used-by {@link readProfiles}
  * @used-by {@link resolvePathsVariables}
  */
@@ -128,7 +125,6 @@ const readJsonFile = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^
 // "Resolve skillsRoot templates in Multi-Account profiles from Harness paths.json":
 // https://github.com/dmitry-ai/antigravity-addons/issues/60
 /**
- * @used-by {@link import('./profiles.js')}
  * @used-by {@link readProfiles}
  */
 const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}) => {
@@ -183,13 +179,17 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 // "Break Upgrade and Multi-Account circular dependency, replace bootstrap.toString() with require, and split update-guard.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
 /**
+ * @used-by {@link import('../Multi-Account/launcher.js').launch}
+ * @used-by {@link import('../Multi-Account/launcher.js')}
+ * @used-by {@link import('../Multi-Account/launcher.test.js')}
  * @used-by {@link import('../Multi-Account/profile-manager.js').ProfileProvisioner#add}
  * @used-by {@link import('../Multi-Account/profile-manager.js')}
  * @used-by {@link import('../Multi-Account/profile-manager.test.js')}
  * @used-by {@link import('../Multi-Account/profiles.js')}
+ * @used-by {@link import('../Multi-Account/update-state.js').activeSiblingProfiles}
+ * @used-by {@link import('../Multi-Account/update-state.js')}
  * @used-by {@link import('./profile-endpoints.js').discoverEndpoints}
  * @used-by {@link import('./profile-endpoints.js')}
- * @used-by {@link import('./profiles.js')}
  * @used-by {@link import('./test-cdp-runtime.js')}
  */
 const readProfiles = ({roaming = process.env.APPDATA, filename = resolveConfigFile(), pathsRegistry, env = process.env} = {}) => {
@@ -240,7 +240,6 @@ const resolveConfigFile = (root = toolsRoot) => {
  * @used-by {@link import('../Multi-Account/profile-manager.js')}
  * @used-by {@link import('../Multi-Account/profile-manager.test.js')}
  * @used-by {@link import('../Multi-Account/profiles.js')}
- * @used-by {@link import('./profiles.js')}
  * @used-by {@link readProfiles}
  */
 const validateProfilesConfig = config => {
