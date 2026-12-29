@@ -237,44 +237,34 @@ const launch = async (id, extraArgs = [], options = {}) => {
 		// 2026-10-30
 		// "Extract Antigravity Addons into standalone code and meta (_) repositories, flatten tool directories, and prevent A6 working-directory locks":
 		// https://github.com/dmitry-ai/antigravity-addons/issues/15
-		const child = cp.spawn(executable, ['--user-data-dir=' + profile.userDataDir, '--inspect-brk=127.0.0.1:0', ...cleanArgs], spawnOptions(executable, profile));
-		let inspector;
-		let exited;
-		let spawnError;
-		child.once('error', error => {
-			spawnError = error;
-		});
-		child.once('exit', code => {
-			exited = code;
-		});
+		// 2026-12-29
+		// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/98
+		const child = (options.spawn || cp.spawn)(executable, ['--user-data-dir=' + profile.userDataDir, '--inspect-brk=127.0.0.1:0', ...cleanArgs], spawnOptions(executable, profile));
+		let inspector, exited, spawnError, cdp, pausedTimer;
+		child.once('error', error => {spawnError = error;});
+		child.once('exit', code => {exited = code;});
 		child.stderr.setEncoding('utf8');
 		let stderr = '';
 		child.stderr.on('data', data => {
 			stderr = (stderr + data).slice(-16000);
 			inspector ||= stderr.match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)?.[1];
 		});
-		let cdp;
 		let resumed = false;
 		try {
-			const deadline = Date.now() + 20000;
+			const deadline = Date.now() + (options.inspectorTimeoutMs ?? 20000);
 			while (!inspector) {
-				if (spawnError) {
-					throw spawnError;
-				}
-				if (undefined !== exited) {
-					throw Error('Antigravity exited before the profile bootstrap: ' + exited);
-				}
-				if (Date.now() > deadline) {
-					throw Error('Main-process CDP was not published');
-				}
+				if (spawnError) {throw spawnError;}
+				if (undefined !== exited) {throw Error('Antigravity exited before the profile bootstrap: ' + exited);}
+				if (Date.now() > deadline) {throw Error('Main-process CDP was not published');}
 				await sleep(50);
 			}
 			cdp = await CDP.open(inspector);
 			await cdp.call('Debugger.enable');
 			const paused = new Promise((resolve, reject) => {
-				const timer = setTimeout(() => reject(Error('Antigravity did not pause at app entry')), 10000);
+				pausedTimer = setTimeout(() => reject(Error('Antigravity did not pause at app entry')), 10000);
 				cdp.on('Debugger.paused', event => {
-					clearTimeout(timer);
+					clearTimeout(pausedTimer);
 					resolve(event);
 				});
 			});
@@ -308,12 +298,17 @@ const launch = async (id, extraArgs = [], options = {}) => {
 			throw error;
 		}
 		finally {
+			clearTimeout(pausedTimer);
+			let resumeOk = resumed;
 			if (cdp) {
 				if (!resumed) {
-					await cdp.call('Debugger.resume').catch(() => {});
+					await cdp.call('Debugger.resume').then(() => {resumeOk = true;}, () => {});
 				}
 				await cdp.call('Debugger.disable').catch(() => {});
 				cdp.close();
+			}
+			if (!resumeOk && undefined === exited) {
+				try {child.kill();} catch {}
 			}
 			child.stderr.destroy();
 			child.unref();

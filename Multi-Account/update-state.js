@@ -169,10 +169,10 @@ const writeDeferredManifest = ({deferredBy, deferredFile, fs: fileSystem = fs, i
 		deferredBy,
 		deferredAt: new Date().toISOString()
 	};
-	try {
-		writeFileAtomic(deferredFile, JSON.stringify(r), {fs: fileSystem});
-	}
-	catch {}
+	// 2026-12-29
+	// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/98
+	writeFileAtomic(deferredFile, JSON.stringify(r), {fs: fileSystem});
 	return r;
 };
 module.exports = {

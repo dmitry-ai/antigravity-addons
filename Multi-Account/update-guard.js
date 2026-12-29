@@ -83,7 +83,6 @@ class UpdateGuard {
 	 * @used-by {@link UpdateGuard#constructor}
 	 * @used-by {@link UpdateGuard#handleInstall}
 	 * @used-by {@link UpdateGuard#handleQuitAndInstall}
-	 * @used-by {@link UpdateGuard#spawnManagedUpdate}
 	 */
 	clearDeferredUpdate() {
 		state.clearDeferredManifest(this.deferredFile, this.fileSystem);
@@ -254,6 +253,7 @@ class UpdateGuard {
 	}
 	/**
 	 * @used-by {@link UpdateGuard#blockForSiblings}
+	 * @used-by {@link UpdateGuard#recordDeferredUpdate}
 	 * @used-by {@link UpdateGuard#spawnManagedUpdate}
 	 */
 	log(message) {
@@ -307,13 +307,15 @@ class UpdateGuard {
 	 * @used-by {@link UpdateGuard#blockForSiblings}
 	 * @used-by {@link UpdateGuard#handleUpdateDownloaded}
 	 * @used-by {@link UpdateGuard#spawnManagedUpdate}
+	 * @used-by {@link import('./launcher.test.js')}
 	 */
 	recordDeferredUpdate(version) {
 		let r = null;
 		const targetVersion = version || this.downloadedVersion || this.getUpdater()?.getLastState?.()?.update?.version || state.readDeferredManifest(this.deferredFile, this.fileSystem)?.version || null;
 		const installer = this.resolveInstaller(targetVersion);
 		if (targetVersion && targetVersion !== this.currentVersion() && installer) {
-			r = state.writeDeferredManifest({deferredBy: this.config.id, deferredFile: this.deferredFile, fs: this.fileSystem, installerPath: installer.installerPath, version: targetVersion});
+			try {r = state.writeDeferredManifest({deferredBy: this.config.id, deferredFile: this.deferredFile, fs: this.fileSystem, installerPath: installer.installerPath, version: targetVersion});}
+			catch (error) {this.log('Failed to persist deferred update manifest: ' + error.message);}
 		}
 		return r;
 	}
@@ -375,6 +377,7 @@ class UpdateGuard {
 	 * @used-by {@link UpdateGuard#handleInstall}
 	 * @used-by {@link UpdateGuard#handleQuitAndInstall}
 	 * @used-by {@link UpdateGuard#handleQuit}
+	 * @used-by {@link import('./launcher.test.js')}
 	 * @uses {@link import('./update-runner.js').applyUpdate}
 	 * @uses {@link import('./update-runner.js').parseCliOptions}
 	 */
@@ -385,10 +388,10 @@ class UpdateGuard {
 			if (this.autoUpdater) {
 				this.autoUpdater.quitAndInstallCalled = true;
 			}
-			this.clearDeferredUpdate();
 			const nodeExecutable = this.options.nodeExecutable || state.defaultNodeExecutable();
 			const runnerScript = this.options.runnerScript || defaultRunnerScript;
 			const targetVersion = installer.version || version || this.downloadedVersion || null;
+			this.recordDeferredUpdate(targetVersion);
 			const args = [
 				runnerScript,
 				'--apply-update',
@@ -401,21 +404,26 @@ class UpdateGuard {
 				...(relaunchProfile ? ['--relaunch=' + relaunchProfile] : [])
 			];
 			this.log('Spawning post-update runner for ' + (targetVersion || installer.fileName) + (relaunchProfile ? ' with relaunch=' + relaunchProfile : '') + ': ' + installer.installerPath);
+			const rollbackSpawn = error => {
+				if (this.autoUpdater) {this.autoUpdater.quitAndInstallCalled = false;}
+				this.recordDeferredUpdate(targetVersion);
+				this.log('Failed to spawn post-update runner: ' + error.message);
+			};
 			try {
 				const env = {...process.env};
 				if ('node.exe' !== path.basename(nodeExecutable).toLowerCase()) {
 					env.ELECTRON_RUN_AS_NODE = '1';
 				}
 				const child = this.processes.spawn(nodeExecutable, args, {detached: true, stdio: 'ignore', windowsHide: true, env});
+				// 2026-12-29
+				// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+				// https://github.com/dmitry-ai/antigravity-addons/issues/98
+				child?.once?.('error', rollbackSpawn);
 				child?.unref?.();
 				r = true;
 			}
 			catch (error) {
-				if (this.autoUpdater) {
-					this.autoUpdater.quitAndInstallCalled = false;
-				}
-				this.recordDeferredUpdate(targetVersion);
-				this.log('Failed to spawn post-update runner: ' + error.message);
+				rollbackSpawn(error);
 			}
 		}
 		return r;
@@ -447,7 +455,11 @@ if (module === require.main) {
 	const runner = require('./update-runner');
 	const cli = runner.parseCliOptions();
 	if (cli.applyUpdate) {
-		runner.applyUpdate(cli).catch(() => {
+		// 2026-12-29
+		// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/98
+		runner.applyUpdate(cli).catch(error => {
+			console.error(error?.stack || error?.message || String(error));
 			process.exitCode = 1;
 		});
 	}

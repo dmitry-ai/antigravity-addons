@@ -34,6 +34,7 @@ class UpdateRunner {
 	}
 	/**
 	 * @used-by {@link UpdateRunner#run}
+	 * @used-by {@link UpdateRunner#saveDeferred}
 	 */
 	log(message) {
 		appendGuardLog(this.userDataDir, message, this.fileSystem);
@@ -71,15 +72,27 @@ class UpdateRunner {
 				r = {status: 'missing-installer', installerPath: this.installerPath};
 				break result;
 			}
-			clearDeferredManifest(this.deferredFile, this.fileSystem);
+			// 2026-12-29
+			// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/98
 			this.log('Running silent installer: ' + this.installerPath + (this.relaunchProfile ? ' (relaunch ' + this.relaunchProfile + ')' : ''));
-			const exitCode = await this.runInstaller();
+			let exitCode;
+			try {
+				exitCode = await this.runInstaller();
+			}
+			catch (error) {
+				this.saveDeferred();
+				this.log('Failed to start silent installer: ' + error.message);
+				r = {status: 'installer-failed', error: error.message};
+				break result;
+			}
 			if (0 !== exitCode) {
 				this.saveDeferred();
 				this.log('Installer exited with non-zero code: ' + exitCode);
 				r = {status: 'installer-failed', exitCode};
 				break result;
 			}
+			clearDeferredManifest(this.deferredFile, this.fileSystem);
 			const shortcutsRepaired = (this.options.repairShortcuts || repairShortcuts)({
 				codeRoot: this.options.codeRoot || __dirname,
 				cp: this.processes,
@@ -108,7 +121,10 @@ class UpdateRunner {
 			}
 			else {
 				child.once('error', reject);
-				child.once('exit', code => resolve(code ?? 0));
+				// 2026-12-29
+				// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+				// https://github.com/dmitry-ai/antigravity-addons/issues/98
+				child.once('exit', (code, signal) => resolve(null === code || signal ? 1 : code));
 			}
 		});
 	}
@@ -117,13 +133,21 @@ class UpdateRunner {
 	 */
 	saveDeferred() {
 		if (this.installerPath && this.fileSystem.existsSync(this.installerPath)) {
-			writeDeferredManifest({
-				deferredBy: this.profileId,
-				deferredFile: this.deferredFile,
-				fs: this.fileSystem,
-				installerPath: this.installerPath,
-				version: this.version || 'pending'
-			});
+			// 2026-12-29
+			// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/98
+			try {
+				writeDeferredManifest({
+					deferredBy: this.profileId,
+					deferredFile: this.deferredFile,
+					fs: this.fileSystem,
+					installerPath: this.installerPath,
+					version: this.version || 'pending'
+				});
+			}
+			catch (error) {
+				this.log('Failed to persist deferred update manifest: ' + error.message);
+			}
 		}
 	}
 	/**
@@ -211,7 +235,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 if (module === require.main) {
 	const cli = parseCliOptions();
 	if (cli.applyUpdate) {
-		applyUpdate(cli).catch(() => {
+		// 2026-12-29
+		// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/98
+		applyUpdate(cli).catch(error => {
+			console.error(error?.stack || error?.message || String(error));
 			process.exitCode = 1;
 		});
 	}

@@ -272,7 +272,10 @@ test('Cross-profile update guard disables .blockmap requests, blocks installatio
 	assert.equal(parsedQuitCli.waitPid, 66006);
 	assert.equal(parsedQuitCli.profileId, 'A6');
 	assert.equal(parsedQuitCli.relaunchProfile, undefined);
-	assert.equal(fs.existsSync(path.join(pendingDir, 'deferred-update.json')), false);
+	// 2026-12-29
+	// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/98
+	assert.equal(fs.existsSync(path.join(pendingDir, 'deferred-update.json')), true);
 });
 // 2026-11-10
 // "Fix main-process EPIPE crash on closed launcher stderr pipe, disable differential .blockmap requests, and preserve managed shortcuts and profile bootstrap across updates":
@@ -1273,4 +1276,89 @@ test('childEnvironment refreshes Windows Path from HKLM/HKCU registry, expands %
 		assert.equal(liveKeys.length, 1);
 		assert.ok(live[liveKeys[0]].toLowerCase().includes('powershell\\7'));
 	}
+});
+// 2026-12-29
+// "Harden update runner, deferred manifest, and launcher against spawn and crash failures":
+// https://github.com/dmitry-ai/antigravity-addons/issues/98
+test('t01: UpdateGuard, UpdateRunner, writeDeferredManifest, and launch preserve deferred state and clean up unresumed children on spawn errors', async context => {
+	const root = fixture(context);
+	const {UpdateGuard, readDeferredManifest, writeDeferredManifest} = require('./update-guard');
+	const {applyUpdate} = require('./update-runner');
+	const {launch} = require('./launcher');
+	const pendingDir = path.join(root, 'pending');
+	const userDataDir = path.join(root, 'A0');
+	fs.mkdirSync(pendingDir, {recursive: true});
+	fs.mkdirSync(userDataDir, {recursive: true});
+	const installerPath = path.join(pendingDir, 'AntigravitySetup-9.9.9.exe');
+	fs.writeFileSync(installerPath, 'stub');
+	fs.writeFileSync(path.join(pendingDir, 'update-info.json'), JSON.stringify({fileName: 'AntigravitySetup-9.9.9.exe', version: '9.9.9'}));
+	const deferredFile = path.join(pendingDir, 'deferred-update.json');
+	const spawnChild = new EventEmitter();
+	spawnChild.unref = () => {};
+	const {fakeRequire} = createElectronHarness({codeRoot: __dirname, homedir: root, realModules: true});
+	const guard = new UpdateGuard(fakeRequire, {id: 'A0', userDataDir}, {
+		autoUpdater: {quitAndInstallCalled: false},
+		cp: {spawn: () => spawnChild},
+		pendingDir
+	});
+	guard.recordDeferredUpdate('9.9.9');
+	assert.equal(guard.spawnManagedUpdate({version: '9.9.9'}), true);
+	spawnChild.emit('error', Object.assign(Error('spawn ENOENT'), {code: 'ENOENT'}));
+	assert.equal(readDeferredManifest(deferredFile)?.version, '9.9.9');
+	assert.equal(guard.autoUpdater.quitAndInstallCalled, false);
+	const runnerChild = new EventEmitter();
+	const runPromise = applyUpdate({
+		cp: {spawn: () => runnerChild},
+		installerPath,
+		pendingDir,
+		pid: 0,
+		profileId: 'A0',
+		profiles: [{id: 'A0', userDataDir}],
+		userDataDir,
+		version: '9.9.9',
+		waitPid: 0
+	});
+	setImmediate(() => runnerChild.emit('error', Object.assign(Error('installer ENOENT'), {code: 'ENOENT'})));
+	const runResult = await runPromise;
+	assert.equal(runResult.status, 'installer-failed');
+	assert.equal(readDeferredManifest(deferredFile)?.version, '9.9.9');
+	const killedChild = new EventEmitter();
+	const killPromise = applyUpdate({
+		cp: {spawn: () => killedChild},
+		installerPath,
+		pendingDir,
+		pid: 0,
+		profileId: 'A0',
+		profiles: [{id: 'A0', userDataDir}],
+		userDataDir,
+		version: '9.9.9',
+		waitPid: 0
+	});
+	setImmediate(() => killedChild.emit('exit', null, 'SIGKILL'));
+	assert.equal((await killPromise).status, 'installer-failed');
+	assert.equal(readDeferredManifest(deferredFile)?.version, '9.9.9');
+	assert.throws(() => writeDeferredManifest({
+		deferredBy: 'A0',
+		deferredFile: path.join(root, 'bad-dir', 'deferred.json'),
+		fs: {...fs, renameSync: () => {throw Error('disk full');}},
+		installerPath,
+		version: '9.9.9'
+	}), /disk full/);
+	const fakeExe = path.join(root, 'FakeAntigravity.exe');
+	fs.writeFileSync(fakeExe, '');
+	const cfgFile = path.join(root, 'profiles.json');
+	fs.writeFileSync(cfgFile, JSON.stringify({schemaVersion: 1, skillsRoot: root, profiles: [{id: 'A0', userData: 'A0'}]}));
+	let killed = false;
+	const hungChild = new EventEmitter();
+	hungChild.stderr = Object.assign(new EventEmitter(), {destroy: () => {}, setEncoding: () => {}});
+	hungChild.unref = () => {};
+	hungChild.kill = () => {killed = true;};
+	await assert.rejects(launch('A0', [], {
+		executable: fakeExe,
+		inspectorTimeoutMs: 60,
+		profilesFile: cfgFile,
+		roaming: root,
+		spawn: () => hungChild
+	}), /Main-process CDP was not published/);
+	assert.equal(killed, true);
 });
