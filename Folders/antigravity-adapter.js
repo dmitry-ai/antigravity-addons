@@ -96,6 +96,7 @@ class AntigravityAdapter {
 		return id;
 	}
 	/**
+	 * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-client.js').FoldersView#dispose}
 	 * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#ensureSession}
@@ -217,6 +218,7 @@ class AntigravityAdapter {
 	/**
 	 * @used-by {@link AntigravityAdapter#hasProject}
 	 * @used-by {@link AntigravityAdapter#start}
+	 * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folder-dialogs.js').FolderDialogController#openRenameProject}
 	 * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#readProjects}
@@ -311,6 +313,7 @@ class AntigravityAdapter {
 	}
 	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 	/**
+	 * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-client.js').FoldersView#start}
 	 * @used-by {@link import('./profile-rpc-proxy.js').ProfileRpcProxy#ensureSession}
@@ -321,16 +324,21 @@ class AntigravityAdapter {
 		}
 		else {
 			await this.readProjects({force: true});
-			void this.stream.watch();
-			this.poll = setInterval(() => {
-				if (!this.stopped) {
-					this.readProjects().catch(error => {
-						if (!this.stopped) {
-							this.onStatus('projects', error.message);
-						}
-					});
-				}
-			}, 5000);
+			// 2026-12-29
+			// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/99
+			if (!this.stopped) {
+				void this.stream.watch();
+				this.poll = setInterval(() => {
+					if (!this.stopped) {
+						this.readProjects().catch(error => {
+							if (!this.stopped) {
+								this.onStatus('projects', error.message);
+							}
+						});
+					}
+				}, 5000);
+			}
 		}
 	}
 	// 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
@@ -540,6 +548,7 @@ class ConnectSummaryStream {
 	}
 }
 /**
+ * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
  * @used-by {@link import('../Upgrade/test-helpers.js')}
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./folders-client.js').FoldersView#constructor}

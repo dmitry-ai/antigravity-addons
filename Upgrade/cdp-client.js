@@ -7,6 +7,7 @@ const {BRIDGE_GLOBAL, ensureRemoteBridge} = require('./main-debugger-bridge');
 class CDP {
 	/**
 	 * @used-by {@link CDP#open}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	constructor(socket) {
 		this.socket = socket;
@@ -34,16 +35,31 @@ class CDP {
 			}
 		});
 		socket.addEventListener('close', () => {
-			this.closed = true;
-			for (const request of this.pending.values()) {
-				clearTimeout(request.timer);
-				request.reject(Error('CDP disconnected'));
-			}
-			this.pending.clear();
-			for (const handler of this.listeners.get('close') || []) {
+			this.cleanupClosed();
+		});
+	}
+	// 2026-12-29
+	// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/99
+	/**
+	 * @used-by {@link CDP#close}
+	 * @used-by {@link CDP#constructor}
+	 */
+	cleanupClosed() {
+		this.closed = true;
+		for (const request of this.pending.values()) {
+			clearTimeout(request.timer);
+			request.reject(Error('CDP disconnected'));
+		}
+		this.pending.clear();
+		const closeHandlers = [...(this.listeners.get('close') || [])];
+		this.listeners.clear();
+		for (const handler of closeHandlers) {
+			try {
 				handler();
 			}
-		});
+			catch {}
+		}
 	}
 	/**
 	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
@@ -88,6 +104,7 @@ class CDP {
 	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
 	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').refreshInitialPage}
 	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	call(method, params = {}, timeout = 5000) {
 		return this.closed ? Promise.reject(Error('CDP disconnected')) : new Promise((resolve, reject) => {
@@ -97,7 +114,17 @@ class CDP {
 				reject(Error(`${method} timed out`));
 			}, timeout);
 			this.pending.set(id, {resolve, reject, timer});
-			this.socket.send(JSON.stringify({id, method, params}));
+			// 2026-12-29
+			// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/99
+			try {
+				this.socket.send(JSON.stringify({id, method, params}));
+			}
+			catch (error) {
+				clearTimeout(timer);
+				this.pending.delete(id);
+				reject(error);
+			}
 		});
 	}
 	/**
@@ -131,6 +158,10 @@ class CDP {
 			this.socket.close();
 		}
 		catch {}
+		// 2026-12-29
+		// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/99
+		this.cleanupClosed();
 	}
 }
 // 2026-11-19

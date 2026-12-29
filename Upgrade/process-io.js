@@ -45,6 +45,10 @@ const isPidAlive = pid => {
  * @used-by {@link import('../Multi-Account/update-state.js').activeSiblingProfiles}
  * @used-by {@link import('../Multi-Account/update-state.js').readDeferredManifest}
  * @used-by {@link import('../Multi-Account/update-state.js')}
+ * @used-by {@link import('./cdp-companion.js').Companion#dispose}
+ * @used-by {@link import('./cdp-companion.js').Companion#start}
+ * @used-by {@link import('./cdp-companion.js').Companion#tick}
+ * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./profile-endpoints.js').probeProfileEndpoint}
  * @used-by {@link import('./profile-endpoints.js')}
  * @used-by {@link import('./runtime-control.js').readState}
@@ -61,6 +65,30 @@ const readJsonSafe = (filename, fileSystem = fs) => {
 	return r;
 };
 // 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
+const RETRYABLE_RENAME_CODES = new Set(['EACCES', 'EBUSY', 'EPERM']);
+// 2026-12-29
+// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/99
+/**
+ * @used-by {@link writeFileAtomic}
+ */
+const renameWithRetry = (fileSystem, temporary, filename, retryMs) => {
+	const buf = 0 < retryMs ? new Int32Array(new SharedArrayBuffer(4)) : null;
+	for (let attempt = 0; 5 > attempt; attempt++) {
+		try {
+			fileSystem.renameSync(temporary, filename);
+			break;
+		}
+		catch (error) {
+			if (4 === attempt || !RETRYABLE_RENAME_CODES.has(error?.code)) {
+				throw error;
+			}
+			if (buf) {
+				Atomics.wait(buf, 0, 0, retryMs * (attempt + 1));
+			}
+		}
+	}
+};
 /**
  * @used-by {@link import('../Folders/cdp-runtime.js').FolderViewStateStore#writeState}
  * @used-by {@link import('../Folders/cdp-runtime.js')}
@@ -80,8 +108,9 @@ const readJsonSafe = (filename, fileSystem = fs) => {
  * @used-by {@link import('./cdp-companion.js')}
  * @used-by {@link import('./runtime-control.js').stopRuntime}
  * @used-by {@link import('./runtime-control.js')}
+ * @used-by {@link import('./test-cdp-runtime.js')}
  */
-const writeFileAtomic = (filename, content, {beforeRename, fs: fileSystem = fs, sync = false} = {}) => {
+const writeFileAtomic = (filename, content, {beforeRename, fs: fileSystem = fs, renameRetryMs = 15, sync = false} = {}) => {
 	const dir = path.dirname(filename);
 	fileSystem.mkdirSync(dir, {recursive: true});
 	const temporary = path.join(dir, `.${path.basename(filename)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
@@ -100,7 +129,7 @@ const writeFileAtomic = (filename, content, {beforeRename, fs: fileSystem = fs, 
 			}
 		}
 		beforeRename?.();
-		fileSystem.renameSync(temporary, filename);
+		renameWithRetry(fileSystem, temporary, filename, renameRetryMs);
 	}
 	finally {
 		fileSystem.rmSync(temporary, {force: true});

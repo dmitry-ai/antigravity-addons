@@ -916,3 +916,88 @@ test('Companion broadcast isolates profile-targeted updates and tick notifies mo
 	assert.match(bridgeSource, /startsWith\('RPC_'\)\?35000:15000/);
 	await runtime.dispose();
 });
+// 2026-12-29
+// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/99
+test('t01: writeFileAtomic retries transient EBUSY, Companion recovers corrupt lock/control files, CDP cleans up on send throw, and Folders store/adapter preserve invariants', async context => {
+	const {writeFileAtomic} = require('./process-io');
+	const createFoldersRuntime = require('../Folders/cdp-runtime');
+	const createAdapter = require('../Folders/antigravity-adapter');
+	const root = fixture(context);
+	const outFile = path.join(root, 'atomic.json');
+	let renameTries = 0;
+	writeFileAtomic(outFile, '{"ok":true}', {
+		fs: {
+			...fs,
+			renameSync: (src, dst) => {
+				renameTries++;
+				if (2 >= renameTries) {
+					throw Object.assign(Error('busy'), {code: 'EBUSY'});
+				}
+				fs.renameSync(src, dst);
+			}
+		},
+		renameRetryMs: 0
+	});
+	assert.equal(renameTries, 3);
+	assert.equal(fs.readFileSync(outFile, 'utf8'), '{"ok":true}');
+	const compRoot = path.join(root, 'comp');
+	fs.mkdirSync(compRoot, {recursive: true});
+	const lockFile = path.join(compRoot, 'instance.lock');
+	fs.writeFileSync(lockFile, '{broken-json', 'utf8');
+	const freshComp = new Companion({root: compRoot});
+	assert.equal(await freshComp.start(), false);
+	await freshComp.dispose();
+	assert.equal(fs.existsSync(lockFile), true);
+	const staleAt = new Date(Date.now() - 5000);
+	fs.utimesSync(lockFile, staleAt, staleAt);
+	fs.writeFileSync(path.join(compRoot, 'control.json'), '{broken-control', 'utf8');
+	const comp = new Companion({root: compRoot});
+	comp.loadModules = () => {
+		comp.modules.set('bad', {dispose: () => {throw Error('dispose boom');}});
+	};
+	mockProfileEndpoints(context, compRoot);
+	context.mock.method(globalThis, 'fetch', async () => Response.json([]));
+	assert.equal(await comp.start(), true);
+	assert.equal(fs.existsSync(path.join(compRoot, 'control.json')), false);
+	const bystander = new Companion({root: compRoot});
+	assert.equal(await bystander.start(), false);
+	await bystander.dispose();
+	assert.equal(fs.existsSync(lockFile), true);
+	await comp.dispose();
+	assert.equal(fs.existsSync(lockFile), false);
+	const handlers = {};
+	const fakeSocket = {
+		addEventListener: (ev, fn) => {
+			handlers[ev] = fn;
+		},
+		close: () => {},
+		send: () => {throw Error('ws closed');}
+	};
+	const cdp = new CDP(fakeSocket);
+	cdp.on('close', () => {});
+	await assert.rejects(cdp.call('Runtime.enable', {}, 5000), /ws closed/);
+	assert.equal(cdp.pending.size, 0);
+	cdp.close();
+	assert.equal(cdp.listeners.size, 0);
+	const stateDir = path.join(root, 'folders-state');
+	fs.mkdirSync(stateDir, {recursive: true});
+	fs.writeFileSync(path.join(stateDir, 'folders-view.json'), '{corrupt', 'utf8');
+	const foldersRt = createFoldersRuntime({broadcast: () => {}, invalidate: () => {}, report: () => {}, stateRoot: stateDir});
+	context.after(() => foldersRt.dispose());
+	assert.throws(() => foldersRt.request({body: {expanded: ['a']}, method: 'SET_VIEW_STATE'}, {profileId: 'A0', windowId: 'w1'}), /unreadable folder view state/i);
+	assert.equal(fs.readFileSync(path.join(stateDir, 'folders-view.json'), 'utf8'), '{corrupt');
+	let releaseFetch;
+	const adapter = createAdapter({
+		fetch: async () => new Response('{}', {status: 200}),
+		window: {location: {href: 'http://127.0.0.1:9999/'}}
+	});
+	adapter.readProjects = () => new Promise(resolve => {
+		releaseFetch = resolve;
+	});
+	const startPromise = adapter.start();
+	adapter.dispose();
+	releaseFetch();
+	await startPromise;
+	assert.equal(adapter.poll, null);
+});

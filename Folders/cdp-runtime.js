@@ -102,8 +102,14 @@ class FolderViewStateStore {
 	 * @used-by {@link FolderViewStateStore#load}
 	 * @used-by {@link FolderViewStateStore#save}
 	 */
-	readState() {
+	readState({strict = false} = {}) {
 		const raw = readJsonSafe(this.filename);
+		// 2026-12-29
+		// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/99
+		if (strict && null === raw && fs.existsSync(this.filename)) {
+			throw Error('Cannot overwrite unreadable folder view state');
+		}
 		const instances = {};
 		if (3 === raw?.schemaVersion && raw.instances && 'object' === typeof raw.instances && !Array.isArray(raw.instances)) {
 			for (const [key, entry] of Object.entries(raw.instances)) {
@@ -127,7 +133,10 @@ class FolderViewStateStore {
 			throw Error('Invalid folder view state');
 		}
 		const ctx = this.normalizeCaller(caller);
-		const state = this.readState();
+		// 2026-12-29
+		// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/99
+		const state = this.readState({strict: true});
 		const nextExpanded = [...expanded];
 		state.instances[ctx.windowId] = {expanded: nextExpanded, endpoint: ctx.endpoint, profileId: ctx.profileId, updatedAt: new Date().toISOString()};
 		this.pruneInactive(state.instances, ctx);
@@ -259,6 +268,7 @@ class FoldersStore extends EventEmitter {
 /**
  * @used-by Folders/tool.json
  * @used-by {@link import('../Upgrade/cdp-companion.js').Companion#loadModules}
+ * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js')}
  * @used-by {@link import('./verify.js')}

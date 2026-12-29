@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {openTargetSession} = require('./cdp-client');
-const {isPidAlive, writeFileAtomic} = require('./process-io');
+const {isPidAlive, readJsonSafe, writeFileAtomic} = require('./process-io');
 const registry = require('./registry');
 const {shellProbe, isShell} = require('./antigravity-shell');
 const {discoverEndpoints} = require('./profile-endpoints');
@@ -95,6 +95,7 @@ class Companion {
 		this.lastStateSignature = '';
 		this.lastStateWriteTime = 0;
 		this.version = runtimeVersion();
+		this.ownsLock = false;
 		this.stopped = false;
 	}
 	// 2026-10-28
@@ -261,29 +262,49 @@ class Companion {
 		if (!this.stopped) {
 			this.stopped = true;
 			clearTimeout(this.timer);
-			await Promise.allSettled([...this.connections.values()].filter(connection => connection.shell).map(async connection => {
-				// 2026-10-31
-				// "Add Project settings action to project context menu in Folders":
-				// https://github.com/dmitry-ai/antigravity-addons/issues/17
-				// 2026-11-13
-				// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
-				// https://github.com/dmitry-ai/antigravity-addons/issues/25
-				await connection.cdp.evaluate('for(const fn of Object.values(window.__ANTIGRAVITY_TOOLS_UNLOAD__||{}))fn();delete window.__ANTIGRAVITY_TOOLS_UNLOAD__;delete window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__;delete window.__ANTIGRAVITY_TOOLS_REQUEST__;delete window.__ANTIGRAVITY_TOOLS_RETRY__;delete window.__ANTIGRAVITY_TOOLS_DELIVER__;delete window.__ANTIGRAVITY_TOOLS_STATUS__;');
-				const sheet = connection.sheets.get(':styles');
-				if (sheet) {
-					await connection.cdp.call('CSS.setStyleSheetText', {styleSheetId: sheet, text: ''});
+			// 2026-12-29
+			// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/99
+			try {
+				await Promise.allSettled([...this.connections.values()].filter(connection => connection.shell).map(async connection => {
+					// 2026-10-31
+					// "Add Project settings action to project context menu in Folders":
+					// https://github.com/dmitry-ai/antigravity-addons/issues/17
+					// 2026-11-13
+					// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
+					// https://github.com/dmitry-ai/antigravity-addons/issues/25
+					await connection.cdp.evaluate('for(const fn of Object.values(window.__ANTIGRAVITY_TOOLS_UNLOAD__||{}))fn();delete window.__ANTIGRAVITY_TOOLS_UNLOAD__;delete window.__ANTIGRAVITY_TOOLS_BRIDGE_VERSION__;delete window.__ANTIGRAVITY_TOOLS_REQUEST__;delete window.__ANTIGRAVITY_TOOLS_RETRY__;delete window.__ANTIGRAVITY_TOOLS_DELIVER__;delete window.__ANTIGRAVITY_TOOLS_STATUS__;');
+					const sheet = connection.sheets.get(':styles');
+					if (sheet) {
+						await connection.cdp.call('CSS.setStyleSheetText', {styleSheetId: sheet, text: ''});
+					}
+				}));
+				for (const connection of this.connections.values()) {
+					connection.cdp.close();
 				}
-			}));
-			for (const connection of this.connections.values()) {
-				connection.cdp.close();
+				this.connections.clear();
+				for (const runtime of this.modules.values()) {
+					try {
+						runtime.dispose?.();
+					}
+					catch {}
+				}
+				this.modules.clear();
+				try {
+					this.writeState('stopped');
+				}
+				catch {}
 			}
-			this.connections.clear();
-			for (const runtime of this.modules.values()) {
-				runtime.dispose?.();
+			finally {
+				if (this.ownsLock) {
+					this.ownsLock = false;
+					const lockfile = path.join(this.root, 'instance.lock');
+					const current = readJsonSafe(lockfile);
+					if (!current || current.instance === this.instance) {
+						fs.rmSync(lockfile, {force: true});
+					}
+				}
 			}
-			this.modules.clear();
-			this.writeState('stopped');
-			fs.rmSync(path.join(this.root, 'instance.lock'), {force: true});
 		}
 	}
 	/**
@@ -331,6 +352,7 @@ class Companion {
 	// https://github.com/dmitry-ai/antigravity-addons/issues/25
 	/**
 	 * @used-by {@link Companion#start}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @uses {@link import('../CSS/cdp-runtime.js')} (createCssRuntime)
 	 * @uses {@link import('../Folders/cdp-runtime.js')} (createFoldersRuntime)
 	 * @uses {@link import('../Titlebar-Badges/cdp-runtime.js')} (createTitlebarBadgesRuntime)
@@ -365,37 +387,78 @@ class Companion {
 	 * @used-by Upgrade/run-companion.ps1
 	 * @used-by {@link import('./cdp-companion.js')}
 	 * @used-by {@link import('./runtime-control.js').ensureRunning}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	async start() {
 		let r = false;
 		result: {
 			fs.mkdirSync(this.root, {recursive: true});
 			const lockfile = path.join(this.root, 'instance.lock');
-			if (fs.existsSync(lockfile)) {
-				const previous = JSON.parse(fs.readFileSync(lockfile, 'utf8'));
-				// 2026-11-13
-				// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
-				// https://github.com/dmitry-ai/antigravity-addons/issues/25
-				if (isPidAlive(previous.pid)) {
-					break result;
+			const payload = JSON.stringify({pid: process.pid, instance: this.instance});
+			// 2026-12-29
+			// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/99
+			const acquireLock = () => {
+				let ok = false;
+				try {
+					fs.writeFileSync(lockfile, payload, {flag: 'wx'});
+					ok = true;
 				}
-				fs.rmSync(lockfile);
+				catch (error) {
+					if ('EEXIST' !== error?.code) {
+						throw error;
+					}
+					const previous = readJsonSafe(lockfile);
+					let ageMs = Infinity;
+					try {
+						ageMs = Date.now() - fs.statSync(lockfile).mtimeMs;
+					}
+					catch {}
+					if (!(previous && isPidAlive(previous.pid)) && (previous || 2000 <= ageMs)) {
+						try {
+							const staleName = `${lockfile}.stale.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+							fs.renameSync(lockfile, staleName);
+							fs.rmSync(staleName, {force: true});
+						}
+						catch {}
+						try {
+							fs.writeFileSync(lockfile, payload, {flag: 'wx'});
+							ok = true;
+						}
+						catch (retryError) {
+							if ('EEXIST' !== retryError?.code) {
+								throw retryError;
+							}
+						}
+					}
+				}
+				return ok;
+			};
+			if (!acquireLock()) {
+				break result;
 			}
-			fs.writeFileSync(lockfile, JSON.stringify({pid: process.pid, instance: this.instance}), {flag: 'wx'});
+			this.ownsLock = true;
 			try {
 				this.loadModules();
+				this.writeState('starting');
 			}
 			catch (error) {
 				for (const runtime of this.modules.values()) {
-					runtime.dispose?.();
+					try {
+						runtime.dispose?.();
+					}
+					catch {}
 				}
 				this.modules.clear();
 				this.errors.runtime = error.message;
-				this.writeState('error');
+				try {
+					this.writeState('error');
+				}
+				catch {}
+				this.ownsLock = false;
 				fs.rmSync(lockfile, {force: true});
 				throw error;
 			}
-			this.writeState('starting');
 			const cycle = async () => {
 				if (!this.stopped) {
 					try {
@@ -403,7 +466,10 @@ class Companion {
 					}
 					catch (error) {
 						this.errors.runtime = error.message;
-						this.writeState('error');
+						try {
+							this.writeState('error');
+						}
+						catch {}
 					}
 					if (!this.stopped) {
 						this.timer = setTimeout(cycle, 1500);
@@ -422,10 +488,18 @@ class Companion {
 	async tick() {
 		result: {
 			const controlFile = path.join(this.root, 'control.json');
+			// 2026-12-29
+			// "Enforce crash-safe CDP companion lifecycle in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/99
 			if (fs.existsSync(controlFile)) {
-				const control = JSON.parse(fs.readFileSync(controlFile, 'utf8'));
-				fs.unlinkSync(controlFile);
-				if (control.instance === this.instance && 'stop' === control.action) {
+				let control = null;
+				try {
+					control = readJsonSafe(controlFile);
+				}
+				finally {
+					fs.rmSync(controlFile, {force: true});
+				}
+				if (control?.instance === this.instance && 'stop' === control.action) {
 					await this.dispose();
 					break result;
 				}

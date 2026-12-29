@@ -34,6 +34,7 @@ class FakeCDP {
 	}
 	/**
 	 * @used-by {@link FakeCDP#constructor}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	close() {
 		this.closed = true;
@@ -48,6 +49,7 @@ class FakeCDP {
 	}
 	/**
 	 * @used-by {@link FakeCDP#constructor}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 */
 	on(name, handler) {
 		this.handlers.set(name, handler);
