@@ -468,18 +468,6 @@ class ConnectSummaryStream {
 		this.stopped = true;
 	}
 	/**
-	 * @used-by {@link ConnectSummaryStream#readOnce}
-	 * @used-by {@link import('../Upgrade/test-helpers.js').encodeConnectFrame}
-	 * @used-by {@link import('./architecture.test.js')}
-	 */
-	static encodeFrame(value = {}) {
-		const data = 'string' === typeof value ? new TextEncoder().encode(value) : value instanceof Uint8Array ? value : new TextEncoder().encode(JSON.stringify(value));
-		const frame = new Uint8Array(5 + data.length);
-		new DataView(frame.buffer).setUint32(1, data.length);
-		frame.set(data, 5);
-		return frame;
-	}
-	/**
 	 * @used-by {@link ConnectSummaryStream#watch}
 	 */
 	async readOnce() {
@@ -545,6 +533,18 @@ class ConnectSummaryStream {
 			await this.waitRetry();
 			this.retryDelay = Math.min(this.retryDelay * 2, 30000);
 		}
+	}
+	/**
+	 * @used-by {@link ConnectSummaryStream#readOnce}
+	 * @used-by {@link import('../Upgrade/test-helpers.js').encodeConnectFrame}
+	 * @used-by {@link import('./architecture.test.js')}
+	 */
+	static encodeFrame(value = {}) {
+		const data = 'string' === typeof value ? new TextEncoder().encode(value) : value instanceof Uint8Array ? value : new TextEncoder().encode(JSON.stringify(value));
+		const frame = new Uint8Array(5 + data.length);
+		new DataView(frame.buffer).setUint32(1, data.length);
+		frame.set(data, 5);
+		return frame;
 	}
 }
 /**

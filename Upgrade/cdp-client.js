@@ -63,32 +63,6 @@ class CDP {
 	}
 	/**
 	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
-	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
-	 * @used-by {@link import('./cdp-client.js')}
-	 * @used-by {@link import('./profile-endpoints.js')}
-	 * @used-by {@link import('./test-cdp-runtime.js')}
-	 * @used-by {@link openTargetSession}
-	 */
-	static async open(url) {
-		const socket = new WebSocket(url);
-		await new Promise((resolve, reject) => {
-			const timer = setTimeout(() => {
-				socket.close();
-				reject(Error('CDP connection timeout'));
-			}, 3000);
-			socket.addEventListener('open', () => {
-				clearTimeout(timer);
-				resolve();
-			}, {once: true});
-			socket.addEventListener('error', () => {
-				clearTimeout(timer);
-				reject(Error('CDP connection failed'));
-			}, {once: true});
-		});
-		return new CDP(socket);
-	}
-	/**
-	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
 	 * @used-by {@link import('./cdp-companion.js').Companion#attach}
 	 * @used-by {@link import('./test-cdp-runtime.js')}
 	 * @used-by {@link openTargetSession}
@@ -163,6 +137,32 @@ class CDP {
 		// https://github.com/dmitry-ai/antigravity-addons/issues/99
 		this.cleanupClosed();
 	}
+	/**
+	 * @used-by {@link import('../Multi-Account/launcher.js').launch}
+	 * @used-by {@link import('../Multi-Account/oauth-bridge.js').OAuthBridge#poll}
+	 * @used-by {@link import('./cdp-client.js')}
+	 * @used-by {@link import('./profile-endpoints.js')}
+	 * @used-by {@link import('./test-cdp-runtime.js')}
+	 * @used-by {@link openTargetSession}
+	 */
+	static async open(url) {
+		const socket = new WebSocket(url);
+		await new Promise((resolve, reject) => {
+			const timer = setTimeout(() => {
+				socket.close();
+				reject(Error('CDP connection timeout'));
+			}, 3000);
+			socket.addEventListener('open', () => {
+				clearTimeout(timer);
+				resolve();
+			}, {once: true});
+			socket.addEventListener('error', () => {
+				clearTimeout(timer);
+				reject(Error('CDP connection failed'));
+			}, {once: true});
+		});
+		return new CDP(socket);
+	}
 }
 // 2026-11-19
 // "Bridge Upgrade and OAuth renderer attach through main-process WebContents debugger":
@@ -199,32 +199,6 @@ class MainDebuggerClient {
 					this.handleDisconnect();
 				}
 			});
-		}
-	}
-	/**
-	 * @used-by {@link import('./test-cdp-runtime.js')}
-	 * @used-by {@link openTargetSession}
-	 */
-	static async open(target, {cdpFactory = url => CDP.open(url), ownerKey = null, readOnly = false} = {}) {
-		const inspector = await cdpFactory(target.mainInspectorUrl);
-		try {
-			await ensureRemoteBridge(inspector);
-			if (readOnly) {
-				return new MainDebuggerClient({inspector, readOnly: true, target});
-			}
-			const clientId = crypto.randomUUID();
-			const bindingName = '__antigravityDbg_' + clientId.replace(/-/g, '');
-			await inspector.call('Runtime.enable');
-			await inspector.call('Runtime.addBinding', {name: bindingName});
-			const attached = await inspector.evaluate(`globalThis[${JSON.stringify(BRIDGE_GLOBAL)}].attach(${JSON.stringify(clientId)}, ${JSON.stringify(String(target.id))}, ${JSON.stringify(bindingName)}, ${JSON.stringify({ownerKey})})`);
-			if (!attached?.attached) {
-				throw Error(`Could not attach main-process debugger to target ${target.id}`);
-			}
-			return new MainDebuggerClient({bindingName, clientId, inspector, readOnly: false, target});
-		}
-		catch (error) {
-			inspector.close();
-			throw error;
 		}
 	}
 	/**
@@ -338,6 +312,32 @@ class MainDebuggerClient {
 					catch {}
 				});
 			}
+		}
+	}
+	/**
+	 * @used-by {@link import('./test-cdp-runtime.js')}
+	 * @used-by {@link openTargetSession}
+	 */
+	static async open(target, {cdpFactory = url => CDP.open(url), ownerKey = null, readOnly = false} = {}) {
+		const inspector = await cdpFactory(target.mainInspectorUrl);
+		try {
+			await ensureRemoteBridge(inspector);
+			if (readOnly) {
+				return new MainDebuggerClient({inspector, readOnly: true, target});
+			}
+			const clientId = crypto.randomUUID();
+			const bindingName = '__antigravityDbg_' + clientId.replace(/-/g, '');
+			await inspector.call('Runtime.enable');
+			await inspector.call('Runtime.addBinding', {name: bindingName});
+			const attached = await inspector.evaluate(`globalThis[${JSON.stringify(BRIDGE_GLOBAL)}].attach(${JSON.stringify(clientId)}, ${JSON.stringify(String(target.id))}, ${JSON.stringify(bindingName)}, ${JSON.stringify({ownerKey})})`);
+			if (!attached?.attached) {
+				throw Error(`Could not attach main-process debugger to target ${target.id}`);
+			}
+			return new MainDebuggerClient({bindingName, clientId, inspector, readOnly: false, target});
+		}
+		catch (error) {
+			inspector.close();
+			throw error;
 		}
 	}
 }
