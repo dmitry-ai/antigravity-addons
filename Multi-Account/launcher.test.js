@@ -483,24 +483,10 @@ test('Post-login recovery refuses A0 and never reloads an app or a draft', async
 		};
 	});
 	await refreshInitialPage({id: 'A6', userDataDir: root});
+	// 2026-12-29
+	// "Remove source-regex and line-count linter tests from Multi-Account/launcher.test.js":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/100
 	assert.deepEqual(calls, [{id: 'blank', method: 'Page.reload'}]);
-});
-// 2026-11-14
-// "Replace bootstrap.toString() injection with require, deduplicate Electron window hooks, split update-guard.js, and parameterize scripts from profiles.json":
-// https://github.com/dmitry-ai/antigravity-addons/issues/26
-test('Parameterized launch.vbs and installer scripts read profiles.json without per-account wrapper duplication', () => {
-	assert.equal(fs.existsSync(path.join(__dirname, 'launch.vbs')), true);
-	for (const legacy of ['launch_A0.vbs', 'launch_A6.vbs', 'launch.ps1']) {
-		assert.equal(fs.existsSync(path.join(__dirname, legacy)), false);
-	}
-	const launchVbs = fs.readFileSync(path.join(__dirname, 'launch.vbs'), 'utf8');
-	assert.match(launchVbs, /launcher\.js/);
-	assert.doesNotMatch(launchVbs, /powershell\.exe/i);
-	for (const script of ['build-icon.ps1', 'install.ps1']) {
-		const source = fs.readFileSync(path.join(__dirname, script), 'utf8');
-		assert.match(source, /profiles\.json/);
-		assert.doesNotMatch(source, /launch_A0\.vbs|launch_A6\.vbs/);
-	}
 });
 // 2026-11-14
 // "Extract UpdateGuard and DeferredUpdateStore ES6 classes from installUpdateGuard and applyUpdate in Multi-Account/update-guard.js":
@@ -541,17 +527,6 @@ test('UpdateGuard and UpdateRunner classes isolate installer resolution, idempot
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
 test('launcher.js avoids bootstrap.toString and update-guard loading, executes buildBootstrapExpression in vm, and filters showDeferredDialog windows via allWindows', context => {
 	const root = fixture(context);
-	const launcherCode = fs.readFileSync(path.join(__dirname, 'launcher.js'), 'utf8').split(/\r?\n/).filter(line => !/^\s*\/\//.test(line)).join('\n');
-	assert.equal(launcherCode.includes('bootstrap.toString'), false);
-	const prodFiles = fs.readdirSync(__dirname).filter(name => name.endsWith('.js') && !name.endsWith('.test.js'));
-	for (const name of prodFiles) {
-		// 2026-11-26
-		// "Adopt navigable JSDoc cross-reference annotations across Antigravity Addons":
-		// https://github.com/dmitry-ai/antigravity-addons/issues/71
-		const lines = fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n?/gm, '').split(/\r?\n/);
-		const count = '' === lines.at(-1) ? lines.length - 1 : lines.length;
-		assert.ok(360 >= count, `Expected ${name} <= 360 lines, got ${count}`);
-	}
 	const loaded = JSON.parse(cp.execFileSync(process.execPath, ['-e', 'require(' + JSON.stringify(path.join(__dirname, 'launcher.js')) + '); console.log(JSON.stringify(Object.keys(require.cache)));'], {encoding: 'utf8', windowsHide: true}));
 	for (const forbidden of ['update-guard.js', 'update-runner.js', 'main-bootstrap.js']) {
 		assert.equal(loaded.some(item => item.endsWith(path.sep + forbidden)), false, `launcher.js should not load ${forbidden}`);
@@ -1187,23 +1162,14 @@ test('OAuthBridge reports configured profileId dynamically, launchers require ex
 test('resolvePwsh prefers Program Files PowerShell 7 and repo contains zero legacy powershell.exe references', () => {
 	const found = resolvePwsh({existsSync: candidate => candidate.replace(/\\/g, '/').endsWith('/PowerShell/7/pwsh.exe')});
 	assert.match(found.replace(/\\/g, '/'), /\/PowerShell\/7\/pwsh\.exe$/);
+	// 2026-12-29
+	// "Remove source-regex and line-count linter tests from Multi-Account/launcher.test.js":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/100
 	assert.equal(resolvePwsh({existsSync: () => false}), 'pwsh');
-	const repoRoot = path.resolve(__dirname, '..');
-	const files = cp.execFileSync('git', ['-C', repoRoot, '--no-optional-locks', 'ls-files'], {encoding: 'utf8'}).trim().split(/\r?\n/).filter(Boolean);
-	const forbidden = /WindowsPowerShell\\v1\.0|powershell\.exe/i;
-	const hits = [];
-	for (const rel of files) {
-		if ('Multi-Account/launcher.test.js' === rel || rel.endsWith('.ico') || rel.endsWith('.exe')) {
-			continue;
-		}
-		const code = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/).filter(line => !/^\s*(?:\/\/|#|')/.test(line)).join('\n');
-		if (forbidden.test(code)) {
-			hits.push(rel);
-		}
-	}
-	assert.deepEqual(hits, []);
 });
-// 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
+// 2026-12-17
+// "Replace hardcoded legacy powershell.exe calls with PowerShell 7":
+// https://github.com/dmitry-ai/antigravity-addons/issues/91
 test('resolvePwsh honors env override, Resolve-PwshPath handles unset ProgramFiles, and forward-slash legacy paths are absent', () => {
 	const custom = resolvePwsh({existsSync: p => 'D:\\PF\\PowerShell\\7\\pwsh.exe' === p.replace(/\//g, '\\')}, {ProgramFiles: 'D:\\PF'});
 	assert.equal(custom.replace(/\//g, '\\'), 'D:\\PF\\PowerShell\\7\\pwsh.exe');
@@ -1218,29 +1184,6 @@ test('resolvePwsh honors env override, Resolve-PwshPath handles unset ProgramFil
 		assert.equal(res.status, 0, res.stderr);
 		assert.match(res.stdout.trim().toLowerCase(), /pwsh\.exe$/);
 	}
-	const repoRoot = path.resolve(__dirname, '..');
-	const files = cp.execFileSync('git', ['-C', repoRoot, '--no-optional-locks', 'ls-files'], {encoding: 'utf8'}).trim().split(/\r?\n/).filter(Boolean);
-	const forbidden = /WindowsPowerShell[\\/]v1\.0|powershell\.exe/i;
-	const hits = [];
-	for (const rel of files) {
-		if (rel.endsWith('.ico') || rel.endsWith('.exe')) {
-			continue;
-		}
-		const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split(/\r?\n/);
-		for (let i = 0; i < lines.length; i++) {
-			const ln = lines[i];
-			if (/^\s*(?:\/\/|#|')/.test(ln)) {
-				continue;
-			}
-			if ('Multi-Account/launcher.test.js' === rel && /forbidden\s*=|doesNotMatch|^\s*test\(/.test(ln)) {
-				continue;
-			}
-			if (forbidden.test(ln)) {
-				hits.push(`${rel}:${i + 1}`);
-			}
-		}
-	}
-	assert.deepEqual(hits, []);
 });
 // 2026-12-18 "Refresh Windows Path from registry and guarantee PowerShell 7 in Multi-Account launcher": https://github.com/dmitry-ai/antigravity-addons/issues/92
 test('childEnvironment refreshes Windows Path from HKLM/HKCU registry, expands %VAR% against real home, guarantees pwsh dir, and avoids duplicate Path/PATH keys', () => {
