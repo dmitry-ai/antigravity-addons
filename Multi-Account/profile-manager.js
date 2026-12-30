@@ -17,6 +17,7 @@ const {configFile} = require('./profiles');
 const sortProfiles = profiles => [...profiles].sort((a, b) => 'A0' === a.id ? -1 : 'A0' === b.id ? 1 : Number(a.id.slice(1)) - Number(b.id.slice(1)));
 class ProfileRepository {
 	/**
+	 * @used-by {@link import('./durability.test.js')}
 	 * @used-by {@link import('./profile-manager.js')}
 	 * @used-by {@link import('./profile-manager.test.js')}
 	 * @used-by {@link runCli}
@@ -49,10 +50,14 @@ class ProfileRepository {
 	}
 	/**
 	 * @used-by {@link ProfileRepository#upsert}
+	 * @used-by {@link import('./durability.test.js')}
 	 */
 	save(config) {
 		const validated = validateProfilesConfig({...config, profiles: sortProfiles(config.profiles)});
-		writeFileAtomic(this.filename, JSON.stringify(validated, null, '\t') + '\n', {fs: this.fs});
+		// 2026-12-30
+		// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/103
+		writeFileAtomic(this.filename, JSON.stringify(validated, null, '\t') + '\n', {backup: true, fs: this.fs});
 		return validated;
 	}
 	/**

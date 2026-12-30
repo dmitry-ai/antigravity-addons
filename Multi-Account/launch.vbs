@@ -1,6 +1,6 @@
 ' 2026-11-14 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 Option Explicit
-Dim fso, nodePath, pattern, profile, root, script, sh, cmd, idx, arg
+Dim fso, nodePath, pattern, profile, rc, root, script, sh, cmd, idx, arg
 ' 2026-11-14
 ' "Replace bootstrap.toString() injection with require, deduplicate Electron window hooks, split update-guard.js, and parameterize scripts from profiles.json":
 ' https://github.com/dmitry-ai/antigravity-addons/issues/26
@@ -34,4 +34,15 @@ For idx = 1 To WScript.Arguments.Count - 1
 	arg = Replace(WScript.Arguments(idx), """", "\""")
 	cmd = cmd & " """ & arg & """"
 Next
-sh.Run cmd, 0, False
+' 2026-12-30
+' "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+' https://github.com/dmitry-ai/antigravity-addons/issues/103
+rc = sh.Run(cmd, 0, True)
+If 0 <> rc Then
+	If 0 < InStr(1, LCase(WScript.FullName), "cscript.exe", 1) Then
+		WScript.StdErr.WriteLine "launch.vbs: Antigravity " & profile & " failed with exit code " & rc
+	Else
+		MsgBox "Antigravity (" & profile & ") failed to launch (exit code " & rc & ")." & vbCrLf & "Check Upgrade\state\boot-crash.log and profile launcher.log.", vbCritical, "Antigravity " & profile
+	End If
+	WScript.Quit rc
+End If

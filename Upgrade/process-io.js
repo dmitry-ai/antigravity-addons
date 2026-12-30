@@ -89,12 +89,34 @@ const renameWithRetry = (fileSystem, temporary, filename, retryMs) => {
 		}
 	}
 };
+// 2026-12-30
+// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/103
+/**
+ * @used-by {@link writeFileAtomic}
+ */
+const writeTempContent = (fileSystem, temporary, content, sync) => {
+	if (!sync) {
+		fileSystem.writeFileSync(temporary, content);
+	}
+	else {
+		const descriptor = fileSystem.openSync(temporary, 'wx');
+		try {
+			fileSystem.writeFileSync(descriptor, content);
+			fileSystem.fsyncSync(descriptor);
+		}
+		finally {
+			fileSystem.closeSync(descriptor);
+		}
+	}
+};
 /**
  * @used-by {@link import('../Folders/cdp-runtime.js').FolderViewStateStore#writeState}
  * @used-by {@link import('../Folders/cdp-runtime.js')}
  * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#setEnabled}
  * @used-by {@link import('../Folders/folders-manager.js').persistConfig}
  * @used-by {@link import('../Folders/folders-manager.js')}
+ * @used-by {@link import('../Multi-Account/durability.test.js')}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js').configureSecondaryProfile}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js')}
@@ -110,24 +132,28 @@ const renameWithRetry = (fileSystem, temporary, filename, retryMs) => {
  * @used-by {@link import('./runtime-control.js')}
  * @used-by {@link import('./test-cdp-runtime.js')}
  */
-const writeFileAtomic = (filename, content, {beforeRename, fs: fileSystem = fs, renameRetryMs = 15, sync = false} = {}) => {
+const writeFileAtomic = (filename, content, {backup = false, beforeRename, fs: fileSystem = fs, renameRetryMs = 15, sync = true} = {}) => {
 	const dir = path.dirname(filename);
 	fileSystem.mkdirSync(dir, {recursive: true});
-	const temporary = path.join(dir, `.${path.basename(filename)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-	try {
-		if (!sync) {
-			fileSystem.writeFileSync(temporary, content, 'utf8');
-		}
-		else {
-			const descriptor = fileSystem.openSync(temporary, 'wx');
+	// 2026-12-30
+	// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/103
+	if (backup && fileSystem.existsSync(filename)) {
+		const prev = fileSystem.readFileSync(filename);
+		if (0 < prev.length && -1 === prev.indexOf(0)) {
+			const bakTmp = path.join(dir, `.${path.basename(filename)}.bak.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
 			try {
-				fileSystem.writeFileSync(descriptor, content);
-				fileSystem.fsyncSync(descriptor);
+				writeTempContent(fileSystem, bakTmp, prev, sync);
+				renameWithRetry(fileSystem, bakTmp, filename + '.bak', renameRetryMs);
 			}
 			finally {
-				fileSystem.closeSync(descriptor);
+				fileSystem.rmSync(bakTmp, {force: true});
 			}
 		}
+	}
+	const temporary = path.join(dir, `.${path.basename(filename)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+	try {
+		writeTempContent(fileSystem, temporary, content, sync);
 		beforeRename?.();
 		renameWithRetry(fileSystem, temporary, filename, renameRetryMs);
 	}

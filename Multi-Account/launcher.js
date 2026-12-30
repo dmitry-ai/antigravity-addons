@@ -14,6 +14,10 @@ const mainBootstrapPath = path.join(__dirname, 'main-bootstrap.js');
 // "Extract PowerShell shortcut reader from Multi-Account launcher.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/102
 const shortcutReaderPath = path.join(__dirname, 'read-chrome-shortcut.ps1');
+// 2026-12-30
+// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/103
+const defaultBootLogFile = path.resolve(__dirname, '..', 'Upgrade', 'state', 'boot-crash.log');
 // 2026-10-28
 // "Implement same-user isolated profile A6 with headless file-based token storage, OAuth callback bridge, window-identity badge icon, and sidebar section filters":
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
@@ -91,6 +95,19 @@ const activateExisting = async (profile, options = {}) => {
 		}
 	}
 	return r;
+};
+// 2026-12-30
+// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/103
+/**
+ * @used-by {@link launch}
+ */
+const appendBootCrashLog = (file, message, fileSystem = fs) => {
+	try {
+		fileSystem.mkdirSync(path.dirname(file), {recursive: true});
+		fileSystem.appendFileSync(file, `[${new Date().toISOString()}] ERROR: ${message}\n`, 'utf8');
+	}
+	catch {}
 };
 // 2026-11-14
 // "Break Upgrade and Multi-Account circular dependency, replace bootstrap.toString() with require, and split update-guard.js":
@@ -179,6 +196,7 @@ const spawnOptions = (executable, profile, original = process.env) => ({
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
 /**
  * @used-by Multi-Account/launch.vbs
+ * @used-by {@link import('./durability.test.js')}
  * @used-by {@link import('./launcher.js')}
  * @used-by {@link import('./launcher.test.js')}
  * @used-by {@link import('./profile-manager.test.js')}
@@ -189,6 +207,10 @@ const launch = async (id, extraArgs = [], options = {}) => {
 		// 2026-11-20
 		// "Record pre-spawn profile preparation failures in Multi-Account launcher.log":
 		// https://github.com/dmitry-ai/antigravity-addons/issues/61
+		// 2026-12-30
+		// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/103
+		const bootLogFile = options.bootLogFile || defaultBootLogFile;
 		const profilesOptions = {};
 		if (options.roaming || process.env.ANTIGRAVITY_ROAMING_DIR) {
 			profilesOptions.roaming = options.roaming || process.env.ANTIGRAVITY_ROAMING_DIR;
@@ -196,13 +218,20 @@ const launch = async (id, extraArgs = [], options = {}) => {
 		if (options.profilesFile || process.env.ANTIGRAVITY_PROFILES_FILE) {
 			profilesOptions.filename = options.profilesFile || process.env.ANTIGRAVITY_PROFILES_FILE;
 		}
-		const profile = readProfiles(profilesOptions).find(item => item.id === id);
-		if (!profile) {
-			throw Error('Unknown profile: ' + id);
+		let profile;
+		try {
+			profile = readProfiles(profilesOptions).find(item => item.id === id);
+			if (!profile) {
+				throw Error('Unknown profile: ' + id);
+			}
+			// 2026-11-28 "Add ProfileRepository and ProfileProvisioner CLI with duplicate checks": https://github.com/dmitry-ai/antigravity-addons/issues/77
+			if (false === profile.enabled) {
+				throw Error('Profile ' + id + ' is disabled');
+			}
 		}
-		// 2026-11-28 "Add ProfileRepository and ProfileProvisioner CLI with duplicate checks": https://github.com/dmitry-ai/antigravity-addons/issues/77
-		if (false === profile.enabled) {
-			throw Error('Profile ' + id + ' is disabled');
+		catch (error) {
+			appendBootCrashLog(bootLogFile, `[${id}] ${error.message}`, options.fs || fs);
+			throw error;
 		}
 		const cleanArgs = Array.isArray(extraArgs) ? extraArgs.filter(arg => 'string' === typeof arg && arg.length) : [];
 		const log = message => appendLauncherLog(profile.userDataDir, message, {fs});

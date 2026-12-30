@@ -117,14 +117,95 @@ const expandPathTemplate = (raw, vars = {}, {env = process.env, _seen = new Set(
 	return normalizeExpandedPath(expanded.replaceAll(ESC_DOLLAR, '${').replaceAll(ESC_PCT, '%'), false);
 };
 /**
- * @used-by {@link readProfiles}
+ * @used-by {@link readJsonWithBackup}
+ * @used-by {@link readLkgPathsFile}
  * @used-by {@link resolvePathsVariables}
  */
 const readJsonFile = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+// 2026-12-30
+// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/103
+/**
+ * @used-by {@link readProfiles}
+ */
+const readJsonWithBackup = file => {
+	let r;
+	try {
+		r = readJsonFile(file);
+	}
+	catch (error) {
+		const backup = file + '.bak';
+		if (!fs.existsSync(backup)) {
+			throw error;
+		}
+		r = readJsonFile(backup);
+	}
+	return r;
+};
+// 2026-12-30
+// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/103
+/**
+ * @used-by {@link resolvePathsVariables}
+ */
+const readLkgPathsFile = regFile => {
+	let r = null;
+	let primaryError = null;
+	try {
+		r = readJsonFile(regFile);
+	}
+	catch (error) {
+		primaryError = error;
+	}
+	if (null === r) {
+		const regDir = path.dirname(path.resolve(regFile));
+		const storeDirs = [
+			path.resolve(regDir, '../../../..', 'ꘖ', 'data', 'runtime-snapshots'),
+			path.resolve(regDir, '..', 'ꘖ', 'data', 'runtime-snapshots')
+		];
+		for (const storeDir of storeDirs) {
+			const releasesDir = path.join(storeDir, 'releases');
+			if (fs.existsSync(releasesDir)) {
+				const order = [];
+				try {
+					const ptr = readJsonFile(path.join(storeDir, 'current.json'));
+					for (const key of ['current', 'previous']) {
+						if ('string' === typeof ptr?.[key] && ptr[key].trim()) {
+							order.push(ptr[key].trim());
+						}
+					}
+				}
+				catch {}
+				const entries = fs.readdirSync(releasesDir, {withFileTypes: true}).filter(d => d.isDirectory()).map(d => ({
+					mtime: fs.statSync(path.join(releasesDir, d.name)).mtimeMs,
+					name: d.name
+				})).sort((a, b) => b.mtime - a.mtime).map(d => d.name);
+				for (const name of [...new Set([...order, ...entries])]) {
+					const cand = path.join(releasesDir, name, 'paths.json');
+					if (fs.existsSync(cand)) {
+						try {
+							r = readJsonFile(cand);
+							break;
+						}
+						catch {}
+					}
+				}
+				if (null !== r) {
+					break;
+				}
+			}
+		}
+	}
+	if (null === r) {
+		throw primaryError;
+	}
+	return r;
+};
 // 2026-11-20
 // "Resolve skillsRoot templates in Multi-Account profiles from Harness paths.json":
 // https://github.com/dmitry-ai/antigravity-addons/issues/60
 /**
+ * @used-by {@link import('../Multi-Account/durability.test.js')}
  * @used-by {@link readProfiles}
  */
 const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}) => {
@@ -155,7 +236,10 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 	if (!regFile || !fs.existsSync(regFile)) {
 		throw Error('Harness paths.json registry is unavailable');
 	}
-	const registry = readJsonFile(regFile);
+	// 2026-12-30
+	// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/103
+	const registry = readLkgPathsFile(regFile);
 	const r = {...(registry?.variables ?? {})};
 	// 2026-11-20
 	// "Discover Ⰿ/≻/♕/⛯ Harness registry and ancestor project overlays in Upgrade/profiles.js":
@@ -179,6 +263,7 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 // "Break Upgrade and Multi-Account circular dependency, replace bootstrap.toString() with require, and split update-guard.js":
 // https://github.com/dmitry-ai/antigravity-addons/issues/40
 /**
+ * @used-by {@link import('../Multi-Account/durability.test.js')}
  * @used-by {@link import('../Multi-Account/launcher.js').launch}
  * @used-by {@link import('../Multi-Account/launcher.js')}
  * @used-by {@link import('../Multi-Account/launcher.test.js')}
@@ -197,7 +282,10 @@ const readProfiles = ({roaming = process.env.APPDATA, filename = resolveConfigFi
 		throw Error('APPDATA is required');
 	}
 	// 2026-11-28 "Add ProfileRepository and ProfileProvisioner CLI with duplicate checks": https://github.com/dmitry-ai/antigravity-addons/issues/77
-	const config = validateProfilesConfig(readJsonFile(filename));
+	// 2026-12-30
+	// "Enforce fsync-by-default atomic writes and LKG boot recovery in Antigravity Addons":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/103
+	const config = validateProfilesConfig(readJsonWithBackup(filename));
 	// 2026-11-20
 	// "Resolve skillsRoot templates in Multi-Account profiles from Harness paths.json":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/60
