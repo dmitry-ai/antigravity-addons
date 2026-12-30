@@ -508,7 +508,9 @@ const timestamp = value => 'string' === typeof value
  * @used-by {@link FolderActionDispatcher#apply}
  * @used-by {@link import('./cdp-runtime.js').FoldersStore#reload}
  * @used-by {@link import('./cdp-runtime.js')}
+ * @used-by {@link import('./folders-manager.js').ensureMigratedConfig}
  * @used-by {@link import('./folders-manager.js').persistConfig}
+ * @used-by {@link import('./folders-manager.js').readRawConfigWithBackup}
  * @used-by {@link import('./verify.js')}
  */
 const validateConfig = data => {

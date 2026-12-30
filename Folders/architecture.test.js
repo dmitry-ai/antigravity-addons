@@ -155,7 +155,10 @@ test('Atomic storage rejects stale UI revisions and stale CLI snapshots without 
 	snapshot.folders[0].name = 'Stale CLI';
 	assert.throws(() => manager.writeConfig(snapshot, filename), /concurrently/);
 	assert.equal(manager.readConfig(filename).folders.find(folder => 'ten' === folder.id).name, 'Ten');
-	assert.deepEqual(fs.readdirSync(directory), ['folders.json']);
+	// 2026-12-30
+	// "Relocate runtime Folders state out of Git repository into meta data directory":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/104
+	assert.deepEqual(fs.readdirSync(directory).sort(), ['folders.json', 'folders.json.bak']);
 });
 test('Invalid external JSON retains the last valid tree and reports an error, then recovers after atomic replacement', async context => {
 	const {filename, directory} = scratch(context);

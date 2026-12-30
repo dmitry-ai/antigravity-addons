@@ -261,6 +261,8 @@ const createMockDocument = () => {
 /**
  * @used-by {@link import('../Folders/architecture.test.js')}
  * @used-by {@link import('../Folders/architecture.test.js')} (scratch)
+ * @used-by {@link import('../Folders/folders-storage.test.js')}
+ * @used-by {@link import('../Multi-Account/durability.test.js')}
  * @used-by {@link import('../Multi-Account/launcher.test.js')}
  * @used-by {@link import('../Multi-Account/launcher.test.js')} (fixture)
  * @used-by {@link import('../Multi-Account/profile-manager.test.js')}

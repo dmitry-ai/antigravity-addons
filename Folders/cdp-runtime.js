@@ -4,7 +4,10 @@ const {EventEmitter} = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const {readJsonSafe, writeFileAtomic} = require('../Upgrade/process-io');
-const {persistConfig} = require('./folders-manager');
+// 2026-12-30
+// "Relocate runtime Folders state out of Git repository into meta data directory":
+// https://github.com/dmitry-ai/antigravity-addons/issues/104
+const {DEFAULT_CONFIG_PATH, ensureMigratedConfig, persistConfig, readRawConfigWithBackup} = require('./folders-manager');
 const {applyAction, validateConfig} = require('./folders-model');
 // 2026-12-24 "Move Folders LanguageServer RPC multiplexing to profile-scoped companion proxy": https://github.com/dmitry-ai/antigravity-addons/issues/94
 const {ProfileRpcProxy} = require('./profile-rpc-proxy');
@@ -158,10 +161,18 @@ class FoldersStore extends EventEmitter {
 	/**
 	 * @used-by {@link createFoldersRuntime}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./folders-storage.test.js')}
 	 */
 	constructor(filename) {
 		super();
 		Object.assign(this, {filename: path.resolve(filename), data: null, revision: '', statSignature: null, error: null});
+		// 2026-12-30
+		// "Relocate runtime Folders state out of Git repository into meta data directory":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/104
+		if (this.filename === path.resolve(DEFAULT_CONFIG_PATH)) {
+			ensureMigratedConfig(this.filename);
+		}
+		fs.mkdirSync(path.dirname(this.filename), {recursive: true});
 		this.reload();
 		this.watcher = fs.watch(path.dirname(this.filename), (_event, name) => {
 			if (null === name || path.basename(this.filename) === String(name)) {
@@ -199,6 +210,7 @@ class FoldersStore extends EventEmitter {
 	/**
 	 * @used-by {@link createFoldersRuntime}
 	 * @used-by {@link import('./architecture.test.js')}
+	 * @used-by {@link import('./folders-storage.test.js')}
 	 */
 	dispose() {
 		clearTimeout(this.timer);
@@ -214,10 +226,31 @@ class FoldersStore extends EventEmitter {
 		const previousRevision = this.revision;
 		const previousError = this.error;
 		try {
-			const raw = fs.readFileSync(this.filename, 'utf8');
-			const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
-			validateConfig(data);
-			Object.assign(this, {data, revision: crypto.createHash('sha256').update(raw).digest('hex'), statSignature: this.statKey(), error: null});
+			// 2026-12-30
+			// "Relocate runtime Folders state out of Git repository into meta data directory":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/104
+			let primaryRaw = null;
+			let loaded;
+			try {
+				primaryRaw = fs.existsSync(this.filename) ? fs.readFileSync(this.filename, 'utf8') : '';
+				if (0 === primaryRaw.length || primaryRaw.includes('\u0000')) {
+					throw Error(`Folders configuration is empty or NUL-corrupted: ${this.filename}`);
+				}
+				const primaryData = JSON.parse(primaryRaw.replace(/^\uFEFF/, ''));
+				validateConfig(primaryData);
+				loaded = {data: primaryData, fromBackup: false, raw: primaryRaw};
+			}
+			catch (primaryError) {
+				const canRecover = null === this.data || null === primaryRaw || 0 === primaryRaw.length || primaryRaw.includes('\u0000');
+				if (!canRecover || !fs.existsSync(this.filename + '.bak')) {
+					throw primaryError;
+				}
+				loaded = readRawConfigWithBackup(this.filename);
+			}
+			if (loaded.fromBackup) {
+				writeFileAtomic(this.filename, loaded.raw, {sync: true});
+			}
+			Object.assign(this, {data: loaded.data, revision: crypto.createHash('sha256').update(loaded.raw).digest('hex'), statSignature: this.statKey(), error: null});
 		}
 		catch (error) {
 			this.statSignature = null;
@@ -271,11 +304,12 @@ class FoldersStore extends EventEmitter {
  * @used-by {@link import('../Upgrade/test-cdp-runtime.js')}
  * @used-by {@link import('./architecture.test.js')}
  * @used-by {@link import('./browser-fixture.js')}
+ * @used-by {@link import('./folders-storage.test.js')}
  * @used-by {@link import('./verify.js')}
  * @uses {@link import('./folders-client.js').FoldersView#notifyUpdate}
  * @uses {@link import('./folders-client.js').FoldersView#reportAction}
  */
-const createFoldersRuntime = ({broadcast, fetch, filename = path.join(__dirname, 'folders.json'), invalidate, report, stateRoot = path.join(__dirname, 'state')}) => {
+const createFoldersRuntime = ({broadcast, fetch, filename = DEFAULT_CONFIG_PATH, invalidate, report, stateRoot = path.join(__dirname, 'state')}) => {
 	const store = new FoldersStore(filename);
 	// 2026-12-14 "Implement per-instance FolderViewStateStore and companion caller context propagation": https://github.com/dmitry-ai/antigravity-addons/issues/83
 	const viewStore = new FolderViewStateStore(path.join(stateRoot, 'folders-view.json'));

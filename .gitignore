@@ -3,5 +3,10 @@
 # https://github.com/dmitry-ai/antigravity-addons/issues/15
 *.exe
 *.log
+# 2026-12-30
+# "Relocate runtime Folders state out of Git repository into meta data directory":
+# https://github.com/dmitry-ai/antigravity-addons/issues/104
+Folders/folders.json
+Folders/folders.json.bak
 node-path.txt
 state/

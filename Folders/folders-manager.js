@@ -5,7 +5,30 @@ const os = require('node:os');
 const path = require('node:path');
 const {writeFileAtomic} = require('../Upgrade/process-io');
 const model = require('./folders-model');
-const DEFAULT_CONFIG_PATH = path.join(__dirname, 'folders.json').replace(/\\/g, '/');
+// 2026-12-30
+// "Relocate runtime Folders state out of Git repository into meta data directory":
+// https://github.com/dmitry-ai/antigravity-addons/issues/104
+/**
+ * @used-by {@link import('./folders-manager.js')}
+ * @used-by {@link import('./folders-storage.test.js')}
+ */
+const resolveDefaultConfigPath = (baseDir = __dirname, fileSystem = fs) => {
+	let r = path.join(baseDir, 'folders.json').replace(/\\/g, '/');
+	for (let cur = path.resolve(baseDir), depth = 0; 8 > depth; depth += 1) {
+		const metaDir = path.join(cur, 'ꘖ');
+		if (fileSystem.existsSync(metaDir) && (fileSystem.existsSync(path.join(metaDir, 'data')) || fileSystem.existsSync(path.join(cur, 'Ⰿ', '≻', '♕', '⛯')))) {
+			r = path.join(metaDir, 'data', 'folders.json').replace(/\\/g, '/');
+			break;
+		}
+		const parent = path.dirname(cur);
+		if (parent === cur) {
+			break;
+		}
+		cur = parent;
+	}
+	return r;
+};
+const DEFAULT_CONFIG_PATH = resolveDefaultConfigPath();
 const DEFAULT_PROJECTS_DIR = path.join(process.env.USERPROFILE || os.homedir(), '.gemini/config/projects').replace(/\\/g, '/');
 // 2026-11-13
 // "Consolidate Folders around standalone v2 architecture, delegated events, UMD test exports, and shared folders-model mutations":
@@ -21,6 +44,7 @@ class FoldersCliManager {
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-manager.js')}
+	 * @used-by {@link import('./folders-storage.test.js')}
 	 */
 	constructor({configPath = DEFAULT_CONFIG_PATH, fs: fileSystem = fs, logger = console, projectsDir = DEFAULT_PROJECTS_DIR} = {}) {
 		Object.assign(this, {configPath, fs: fileSystem, logger, projectsDir, revisions: new WeakMap()});
@@ -28,6 +52,7 @@ class FoldersCliManager {
 	/**
 	 * @used-by {@link import('./architecture.test.js')}
 	 * @used-by {@link import('./folders-manager.js')}
+	 * @used-by {@link import('./folders-storage.test.js')}
 	 */
 	addFolder(input, parentQuery = null, color = '#10b981', configPath = this.configPath) {
 		const isObject = 'object' === typeof input && null !== input;
@@ -236,13 +261,23 @@ class FoldersCliManager {
 	 * @used-by {@link FoldersCliManager#mutateConfig}
 	 * @used-by {@link FoldersCliManager#resolveFolder}
 	 * @used-by {@link import('./folders-manager.js')}
+	 * @used-by {@link import('./folders-storage.test.js')}
 	 */
 	readConfig(configPath = this.configPath) {
+		// 2026-12-30
+		// "Relocate runtime Folders state out of Git repository into meta data directory":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/104
+		if (path.resolve(configPath) === path.resolve(DEFAULT_CONFIG_PATH)) {
+			ensureMigratedConfig(configPath, path.join(__dirname, 'folders.json'), this.fs);
+		}
 		let r = {folders: [], projectFolderMap: {}};
-		if (this.fs.existsSync(configPath)) {
-			const raw = this.fs.readFileSync(configPath, 'utf8');
-			r = JSON.parse(raw.replace(/^\uFEFF/, ''));
-			this.revisions.set(r, crypto.createHash('sha256').update(raw).digest('hex'));
+		if (this.fs.existsSync(configPath) || this.fs.existsSync(configPath + '.bak')) {
+			const loaded = readRawConfigWithBackup(configPath, this.fs);
+			if (loaded.fromBackup) {
+				writeFileAtomic(configPath, loaded.raw, {fs: this.fs, sync: true});
+			}
+			r = loaded.data;
+			this.revisions.set(r, crypto.createHash('sha256').update(loaded.raw).digest('hex'));
 		}
 		return r;
 	}
@@ -382,6 +417,33 @@ class FoldersCliManager {
 		this.revisions.set(data, persistConfig(configPath, data, {expectedHash, fs: this.fs}));
 	}
 }
+// 2026-12-30
+// "Relocate runtime Folders state out of Git repository into meta data directory":
+// https://github.com/dmitry-ai/antigravity-addons/issues/104
+/**
+ * @used-by {@link FoldersCliManager#readConfig}
+ * @used-by {@link import('./cdp-runtime.js').FoldersStore#constructor}
+ * @used-by {@link import('./cdp-runtime.js')}
+ * @used-by {@link import('./folders-storage.test.js')}
+ * @used-by {@link import('./verify.js')}
+ */
+const ensureMigratedConfig = (targetPath = DEFAULT_CONFIG_PATH, legacyPath = path.join(__dirname, 'folders.json'), fileSystem = fs) => {
+	let r = false;
+	if (!fileSystem.existsSync(targetPath) && !fileSystem.existsSync(targetPath + '.bak') && path.resolve(targetPath) !== path.resolve(legacyPath) && fileSystem.existsSync(legacyPath)) {
+		try {
+			const rawBuf = fileSystem.readFileSync(legacyPath);
+			if (0 < rawBuf.length && -1 === rawBuf.indexOf(0)) {
+				const text = rawBuf.toString('utf8');
+				const parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+				model.validateConfig(parsed);
+				writeFileAtomic(targetPath, text, {fs: fileSystem, sync: true});
+				r = true;
+			}
+		}
+		catch {}
+	}
+	return r;
+};
 // 2026-11-14
 // "Consolidate Folders module loader, tree indexer, declarative DOM helper, and CAS store/CLI wrappers":
 // https://github.com/dmitry-ai/antigravity-addons/issues/44
@@ -389,6 +451,7 @@ class FoldersCliManager {
  * @used-by {@link FoldersCliManager#writeConfig}
  * @used-by {@link import('./cdp-runtime.js').FoldersStore#dispatch}
  * @used-by {@link import('./cdp-runtime.js')}
+ * @used-by {@link import('./folders-storage.test.js')}
  */
 const persistConfig = (configPath, data, {expectedHash, fs: fileSystem = fs, validate = true} = {}) => {
 	if (validate) {
@@ -404,8 +467,55 @@ const persistConfig = (configPath, data, {expectedHash, fs: fileSystem = fs, val
 	// 2026-11-13
 	// "Decouple Upgrade host from Folders and Multi-Account internals, extract shared CDP/OS primitives, and unify npm test":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/25
-	writeFileAtomic(configPath, text, {sync: true});
+	// 2026-12-30
+	// "Relocate runtime Folders state out of Git repository into meta data directory":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/104
+	let backupValid = false;
+	if (raw && 0 < raw.length && -1 === raw.indexOf(0)) {
+		try {
+			model.validateConfig(JSON.parse(prev.replace(/^\uFEFF/, '')));
+			backupValid = true;
+		}
+		catch {}
+	}
+	if (backupValid) {
+		writeFileAtomic(configPath + '.bak', raw, {fs: fileSystem, sync: true});
+	}
+	writeFileAtomic(configPath, text, {fs: fileSystem, sync: true});
 	return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+};
+// 2026-12-30
+// "Relocate runtime Folders state out of Git repository into meta data directory":
+// https://github.com/dmitry-ai/antigravity-addons/issues/104
+/**
+ * @used-by {@link FoldersCliManager#readConfig}
+ * @used-by {@link import('./cdp-runtime.js').FoldersStore#reload}
+ * @used-by {@link import('./cdp-runtime.js')}
+ * @used-by {@link import('./folders-storage.test.js')}
+ * @used-by {@link import('./verify.js')}
+ */
+const readRawConfigWithBackup = (configPath, fileSystem = fs) => {
+	const parse = file => {
+		const raw = fileSystem.readFileSync(file, 'utf8');
+		if (0 === raw.length || raw.includes('\u0000')) {
+			throw Error(`Folders configuration is empty or NUL-corrupted: ${file}`);
+		}
+		const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
+		model.validateConfig(data);
+		return {data, raw};
+	};
+	let r;
+	try {
+		r = {...parse(configPath), fromBackup: false};
+	}
+	catch (error) {
+		const backup = configPath + '.bak';
+		if (!fileSystem.existsSync(backup)) {
+			throw error;
+		}
+		r = {...parse(backup), fromBackup: true};
+	}
+	return r;
 };
 /**
  * @used-by {@link FoldersCliManager#addFolder}
@@ -461,4 +571,4 @@ if (require.main === module) {
 		bound.listAll();
 	}
 }
-module.exports = {DEFAULT_CONFIG_PATH, FoldersCliManager, ...bound, getDescendantIds, getFolderPath, persistConfig, validateTree};
+module.exports = {DEFAULT_CONFIG_PATH, FoldersCliManager, ...bound, ensureMigratedConfig, getDescendantIds, getFolderPath, persistConfig, readRawConfigWithBackup, resolveDefaultConfigPath, validateTree};

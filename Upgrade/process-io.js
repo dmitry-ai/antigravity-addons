@@ -112,8 +112,11 @@ const writeTempContent = (fileSystem, temporary, content, sync) => {
 };
 /**
  * @used-by {@link import('../Folders/cdp-runtime.js').FolderViewStateStore#writeState}
+ * @used-by {@link import('../Folders/cdp-runtime.js').FoldersStore#reload}
  * @used-by {@link import('../Folders/cdp-runtime.js')}
+ * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#readConfig}
  * @used-by {@link import('../Folders/folders-manager.js').FoldersCliManager#setEnabled}
+ * @used-by {@link import('../Folders/folders-manager.js').ensureMigratedConfig}
  * @used-by {@link import('../Folders/folders-manager.js').persistConfig}
  * @used-by {@link import('../Folders/folders-manager.js')}
  * @used-by {@link import('../Multi-Account/durability.test.js')}
