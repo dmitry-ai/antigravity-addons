@@ -9,7 +9,7 @@ const {EventEmitter} = require('node:events');
 // 2026-12-17 "Replace hardcoded legacy powershell.exe calls with PowerShell 7": https://github.com/dmitry-ai/antigravity-addons/issues/91
 const {resolvePwsh} = require('../Upgrade/process-io');
 const {MockBaseWindow, createElectronHarness, createTempDir} = require('../Upgrade/test-helpers');
-const {activateExisting, buildBootstrapExpression, childEnvironment, prepareProfile, spawnOptions} = require('./launcher');
+const {activateExisting, buildBootstrapExpression, childEnvironment, prepareProfile, readChromeShortcut, spawnOptions} = require('./launcher');
 const {readProfiles} = require('./profiles');
 const {bootstrap} = require('./main-bootstrap');
 const {UpdateGuard, UpdateRunner, installUpdateGuard, activeSiblingProfiles, isLockfileHeld, silenceBrokenStdio, applyUpdate, parseCliOptions} = require('./update-guard');
@@ -1304,4 +1304,50 @@ test('t01: UpdateGuard, UpdateRunner, writeDeferredManifest, and launch preserve
 		spawn: () => hungChild
 	}), /Main-process CDP was not published/);
 	assert.equal(killed, true);
+});
+// 2026-12-30
+// "Extract PowerShell shortcut reader from Multi-Account launcher.js":
+// https://github.com/dmitry-ai/antigravity-addons/issues/102
+test('t01', context => {
+	const root = fixture(context);
+	const chromeExe = path.join(root, 'chrome.exe');
+	const userData = path.join(root, 'ChromeData');
+	fs.mkdirSync(userData, {recursive: true});
+	fs.writeFileSync(chromeExe, '');
+	fs.writeFileSync(path.join(userData, 'Local State'), JSON.stringify({profile: {info_cache: {'Profile 1': {user_name: 'a6@example.com'}}}}));
+	const calls = [];
+	const fakeExec = (bin, args) => {
+		calls.push({args, bin});
+		return JSON.stringify({
+			command: `--user-data-dir="${userData}" --profile-directory="Profile 1" --remote-debugging-port=9222`,
+			executable: chromeExe
+		});
+	};
+	const r = readChromeShortcut({chromeShortcut: 'Chrome A6', email: 'a6@example.com'}, {execFileSync: fakeExec});
+	assert.equal(r.debugPort, 9222);
+	assert.deepEqual(calls[0].args, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'read-chrome-shortcut.ps1'), '-ShortcutName', 'Chrome A6']);
+});
+// 2026-12-30
+// "Extract PowerShell shortcut reader from Multi-Account launcher.js":
+// https://github.com/dmitry-ai/antigravity-addons/issues/102
+test('t02', {skip: 'win32' !== process.platform}, context => {
+	const root = fixture(context);
+	const chromeExe = path.join(root, 'chrome.exe');
+	const userData = path.join(root, 'ChromeData');
+	fs.mkdirSync(userData, {recursive: true});
+	fs.writeFileSync(chromeExe, '');
+	fs.writeFileSync(path.join(userData, 'Local State'), JSON.stringify({profile: {info_cache: {'Profile 1': {user_name: 'a6@example.com'}}}}));
+	const lnk = path.join(root, 'Chrome Test.lnk');
+	const helper = path.resolve(__dirname, '../Upgrade/shortcut.ps1');
+	const args = `--user-data-dir="${userData}" --profile-directory="Profile 1" --remote-debugging-port=9333`;
+	const mk = path.join(root, 'mk-shortcut.ps1');
+	fs.writeFileSync(mk, `$ErrorActionPreference = 'Stop'\n. $env:TEST_HELPER\nSave-UnicodeShortcut -ShortcutPath $env:TEST_LNK -TargetPath $env:TEST_EXE -Arguments $env:TEST_ARGS\n`);
+	cp.execFileSync(resolvePwsh(fs), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', mk], {
+		encoding: 'utf8',
+		env: {...process.env, TEST_ARGS: args, TEST_EXE: chromeExe, TEST_HELPER: helper, TEST_LNK: lnk},
+		windowsHide: true
+	});
+	const r = readChromeShortcut({chromeShortcut: 'Chrome Test', email: 'a6@example.com'}, {desktopPath: root});
+	assert.equal(r.debugPort, 9333);
+	assert.equal(r.directory, 'Profile 1');
 });

@@ -10,6 +10,10 @@ const {readProfiles} = require('./profiles');
 const {ensureSharedSkills} = require('./skills-manifest');
 const {appendLauncherLog, isLockfileHeld} = require('./update-state');
 const mainBootstrapPath = path.join(__dirname, 'main-bootstrap.js');
+// 2026-12-30
+// "Extract PowerShell shortcut reader from Multi-Account launcher.js":
+// https://github.com/dmitry-ai/antigravity-addons/issues/102
+const shortcutReaderPath = path.join(__dirname, 'read-chrome-shortcut.ps1');
 // 2026-10-28
 // "Implement same-user isolated profile A6 with headless file-based token storage, OAuth callback bridge, window-identity badge icon, and sidebar section filters":
 // https://github.com/dmitry-ai/antigravity-addons/issues/12
@@ -348,8 +352,15 @@ const prepareProfile = profile => {
 const readChromeShortcut = (profile, options = {}) => {
 	const fileSystem = options.fs || fs;
 	const readShortcut = options.readShortcut || (() => {
-		const script = "$p=Join-Path ([Environment]::GetFolderPath('Desktop')) '" + profile.chromeShortcut + ".lnk'; $s=(New-Object -ComObject WScript.Shell).CreateShortcut($p); @{executable=$s.TargetPath;command=$s.Arguments}|ConvertTo-Json -Compress";
-		return JSON.parse(cp.execFileSync(resolvePwsh(fileSystem), ['-NoProfile', '-NonInteractive', '-Command', script], {encoding: 'utf8', windowsHide: true}).replace(/^\uFEFF/, ''));
+		// 2026-12-30
+		// "Extract PowerShell shortcut reader from Multi-Account launcher.js":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/102
+		const execFileSync = options.execFileSync || cp.execFileSync;
+		const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', shortcutReaderPath, '-ShortcutName', profile.chromeShortcut];
+		if (options.desktopPath) {
+			args.push('-DesktopPath', options.desktopPath);
+		}
+		return JSON.parse(execFileSync(resolvePwsh(fileSystem), args, {encoding: 'utf8', windowsHide: true}).replace(/^\uFEFF/, ''));
 	});
 	const shortcut = readShortcut(profile);
 	if (!shortcut?.executable || !fileSystem.existsSync(shortcut.executable) || 'chrome.exe' !== path.basename(shortcut.executable).toLowerCase()) {
