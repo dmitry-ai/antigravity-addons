@@ -731,7 +731,7 @@ test('main-bootstrap respects prevented will-quit, cleans main-runtime.json, dis
 test('readProfiles resolves ${HARNESS_SKILLS_DIR} from Harness paths.json and rejects cyclic or unknown templates', context => {
 	const {expandPathTemplate} = require('../Upgrade/profiles');
 	const root = fixture(context);
-	const skillsDir = path.join(root, '\u2c0f', '\u227b', '\u2655', '\u26ef', 'skills');
+	const skillsDir = path.join(root, 'Ⰿ', '≻', '♕', '⛯', 'skills');
 	fs.mkdirSync(path.join(skillsDir, 'upwork-init'), {recursive: true});
 	fs.writeFileSync(path.join(skillsDir, 'upwork-init', 'SKILL.md'), '---\nname: upwork-init\ndescription: test\n---\n');
 	const regFile = path.join(root, 'paths.json');
@@ -739,7 +739,7 @@ test('readProfiles resolves ${HARNESS_SKILLS_DIR} from Harness paths.json and re
 		version: 1,
 		variables: {
 			HARNESS_ROOT: root.replaceAll('\\', '/'),
-			HARNESS_CODE: '${HARNESS_ROOT}/\u2c0f/\u227b/\u2655/\u26ef',
+			HARNESS_CODE: '${HARNESS_ROOT}/Ⰿ/≻/♕/⛯',
 			HARNESS_SKILLS_DIR: '${HARNESS_CODE}/skills'
 		}
 	}));
@@ -761,10 +761,10 @@ test('readProfiles resolves ${HARNESS_SKILLS_DIR} from Harness paths.json and re
 	// "Discover Ⰿ/≻/♕/⛯ Harness registry and ancestor project overlays in Upgrade/profiles.js":
 	// https://github.com/dmitry-ai/antigravity-addons/issues/63
 	const tree = path.join(root, 'sim-ai');
-	const simHarnessReg = path.join(tree, 'harness', '\u2c0f', '\u227b', '\u2655', '\u26ef', 'paths.json');
+	const simHarnessReg = path.join(tree, 'harness', 'Ⰿ', '≻', '♕', '⛯', 'paths.json');
 	const simAddonsRoot = path.join(tree, 'products', 'Google', 'Antigravity', 'Addons');
-	const simOverlay = path.join(simAddonsRoot, '\ua616', 'paths.json');
-	const simProfilesFile = path.join(simAddonsRoot, '\u2c0f', '\u227b', '\u2655', '\u26ef', 'Multi-Account', 'profiles.json');
+	const simOverlay = path.join(simAddonsRoot, 'ꘖ', 'paths.json');
+	const simProfilesFile = path.join(simAddonsRoot, 'Ⰿ', '≻', '♕', '⛯', 'Multi-Account', 'profiles.json');
 	fs.mkdirSync(path.dirname(simHarnessReg), {recursive: true});
 	fs.mkdirSync(path.dirname(simOverlay), {recursive: true});
 	fs.mkdirSync(path.dirname(simProfilesFile), {recursive: true});
@@ -867,7 +867,7 @@ test('Pre-spawn profile preparation failures write ERROR to launcher.log and exi
 // https://github.com/dmitry-ai/antigravity-addons/issues/64
 test('Save-UnicodeShortcut writes UTF-16 IShellLinkW .lnk files preserving Ⰿ/≻/♕/⛯ paths without ? corruption', {skip: 'win32' !== process.platform}, context => {
 	const root = fixture(context);
-	const uniDir = path.join(root, '\u2c0f', '\u227b', '\u2655', '\u26ef', 'Multi-Account');
+	const uniDir = path.join(root, 'Ⰿ', '≻', '♕', '⛯', 'Multi-Account');
 	fs.mkdirSync(uniDir, {recursive: true});
 	const vbsPath = path.join(uniDir, 'launch.vbs');
 	fs.writeFileSync(vbsPath, '');

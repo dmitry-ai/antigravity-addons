@@ -222,8 +222,8 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 					// 2026-11-20
 					// "Discover Ⰿ/≻/♕/⛯ Harness registry and ancestor project overlays in Upgrade/profiles.js":
 					// https://github.com/dmitry-ai/antigravity-addons/issues/63
-					path.join(harnessRoot, '\u2c0f', '\u227b', '\u2655', '\u26ef', 'paths.json'),
-					path.join(harnessRoot, 'Artifacts', '\u227b', 'Deliverables', '\u26ef', 'paths.json'),
+					path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json'),
+					path.join(harnessRoot, 'Artifacts', '≻', 'Deliverables', '⛯', 'paths.json'),
 					path.join(harnessRoot, 'code', 'paths.json')
 				);
 				if (path.dirname(cur) === cur) {
@@ -246,7 +246,7 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 	// https://github.com/dmitry-ai/antigravity-addons/issues/63
 	const resolvedReg = path.resolve(regFile);
 	overlayLoop: for (let cur = path.resolve(baseDir, '..'), depth = 0; 6 > depth; cur = path.dirname(cur), depth++) {
-		for (const rel of ['_/\ua616/paths.json', '\ua616/paths.json', '.agents/paths.json']) {
+		for (const rel of ['_/ꘖ/paths.json', 'ꘖ/paths.json', '.agents/paths.json']) {
 			const overlay = path.join(cur, rel);
 			if (fs.existsSync(overlay) && path.resolve(overlay) !== resolvedReg) {
 				Object.assign(r, readJsonFile(overlay)?.variables ?? {});
