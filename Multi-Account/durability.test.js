@@ -22,17 +22,19 @@ test('t01', context => {
 	assert.equal('{"v":1}\n', fs.readFileSync(target + '.bak', 'utf8'));
 	assert.equal('{"v":2}\n', fs.readFileSync(target, 'utf8'));
 });
+// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/107
 test('t02', context => {
 	const root = createTempDir(context, 'ag-lkg-');
 	const harnessRoot = path.join(root, 'harness');
 	const regFile = path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json');
-	const relFile = path.join(harnessRoot, 'ꘖ', 'data', 'runtime-snapshots', 'releases', 'abc123', 'paths.json');
-	const ptrFile = path.join(harnessRoot, 'ꘖ', 'data', 'runtime-snapshots', 'current.json');
+	const relFile = path.join(harnessRoot, 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots', 'releases', 'abc123', 'paths.json');
+	const ptrFile = path.join(harnessRoot, 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots', 'current.json');
 	fs.mkdirSync(path.dirname(regFile), {recursive: true});
 	fs.mkdirSync(path.dirname(relFile), {recursive: true});
-	fs.writeFileSync(regFile, Buffer.alloc(128, 0));
-	fs.writeFileSync(relFile, JSON.stringify({variables: {SKILLS_ROOT: 'C:/skills'}}));
-	fs.writeFileSync(ptrFile, JSON.stringify({current: 'abc123'}));
+	writeFileAtomic(regFile, Buffer.alloc(128, 0));
+	writeFileAtomic(relFile, JSON.stringify({variables: {SKILLS_ROOT: 'C:/skills'}}));
+	writeFileAtomic(ptrFile, JSON.stringify({current: 'abc123'}));
 	const vars = resolvePathsVariables({pathsRegistry: regFile});
 	assert.equal('C:/skills', vars.SKILLS_ROOT);
 });
@@ -74,4 +76,17 @@ test('t05', context => {
 	writeFileAtomic(ptrFile, JSON.stringify({current: 'v3rev'}));
 	const vars = resolvePathsVariables({pathsRegistry: regFile});
 	assert.equal('C:/skills-v3', vars.SKILLS_ROOT);
+});
+// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/107
+test('t06', context => {
+	const root = createTempDir(context, 'ag-lkg-no-v2-');
+	const harnessRoot = path.join(root, 'harness');
+	const regFile = path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json');
+	const relFile = path.join(harnessRoot, 'ꘖ', 'data', 'runtime-snapshots', 'releases', 'old', 'paths.json');
+	fs.mkdirSync(path.dirname(regFile), {recursive: true});
+	fs.mkdirSync(path.dirname(relFile), {recursive: true});
+	writeFileAtomic(regFile, Buffer.alloc(128, 0));
+	writeFileAtomic(relFile, JSON.stringify({variables: {SKILLS_ROOT: 'C:/old'}}));
+	assert.throws(() => resolvePathsVariables({pathsRegistry: regFile}));
 });

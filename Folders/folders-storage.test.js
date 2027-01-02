@@ -12,20 +12,22 @@ const manager = require('./folders-manager');
 // 2026-12-30
 // "Relocate runtime Folders state out of Git repository into meta data directory":
 // https://github.com/dmitry-ai/antigravity-addons/issues/104
+// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/107
 test('t01', context => {
 	const root = createTempDir(context, 'ag-folders-meta-');
 	const codeFolders = path.join(root, 'Ⰿ', '≻', '♕', '⛯', 'Folders');
-	const wtFolders = path.join(root, 'ꘖ', 'data', 'worktrees', 'wt1', 'Folders');
+	const wtFolders = path.join(root, 'ꘖ', '♺', 'worktrees', 'wt1', 'Folders');
 	fs.mkdirSync(codeFolders, {recursive: true});
 	fs.mkdirSync(wtFolders, {recursive: true});
-	const expected = path.join(root, 'ꘖ', 'data', 'folders.json').replace(/\\/g, '/');
+	const expected = path.join(root, 'ꘖ', 'Ⰿ', '♕', 'folders.json').replace(/\\/g, '/');
 	assert.equal(expected, manager.resolveDefaultConfigPath(codeFolders));
 	assert.equal(expected, manager.resolveDefaultConfigPath(wtFolders));
 });
 test('t02', context => {
 	const root = createTempDir(context, 'ag-folders-mig-');
 	const legacy = path.join(root, 'legacy-folders.json');
-	const target = path.join(root, 'ꘖ', 'data', 'folders.json');
+	const target = path.join(root, 'ꘖ', 'Ⰿ', '♕', 'folders.json');
 	const payload = JSON.stringify({folders: [{id: 'f1', name: 'Work', parentId: null}], projectFolderMap: {}});
 	fs.writeFileSync(legacy, payload);
 	assert.equal(true, manager.ensureMigratedConfig(target, legacy));
@@ -73,7 +75,7 @@ test('t05', context => {
 test('t06', context => {
 	const root = createTempDir(context, 'ag-folders-cold-');
 	const legacy = path.join(root, 'legacy-folders.json');
-	const file = path.join(root, 'ꘖ', 'data', 'folders.json');
+	const file = path.join(root, 'ꘖ', 'Ⰿ', '♕', 'folders.json');
 	fs.writeFileSync(legacy, JSON.stringify({folders: [{id: 'old', name: 'Stale', parentId: null}], projectFolderMap: {}}));
 	manager.persistConfig(file, {folders: [{id: 'f1', name: 'Fresh', parentId: null}], projectFolderMap: {}});
 	manager.persistConfig(file, {folders: [{id: 'f1', name: 'Latest', parentId: null}], projectFolderMap: {}});

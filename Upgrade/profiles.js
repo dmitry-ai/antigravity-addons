@@ -160,13 +160,10 @@ const readLkgPathsFile = regFile => {
 	if (null === r) {
 		const regDir = path.dirname(path.resolve(regFile));
 		const storeDirs = [
-			// 2027-01-02
-			// "Resolve V3 folders.json and runtime-snapshots paths in Antigravity Addons":
-			// https://github.com/dmitry-ai/antigravity-addons/issues/106
+			// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/107
 			path.resolve(regDir, '../../../..', 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots'),
-			path.resolve(regDir, '..', 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots'),
-			path.resolve(regDir, '../../../..', 'ꘖ', 'data', 'runtime-snapshots'),
-			path.resolve(regDir, '..', 'ꘖ', 'data', 'runtime-snapshots')
+			path.resolve(regDir, '..', 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots')
 		];
 		for (const storeDir of storeDirs) {
 			const releasesDir = path.join(storeDir, 'releases');
@@ -224,12 +221,9 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 			for (let cur = anchor; ; cur = path.dirname(cur)) {
 				const harnessRoot = path.join(cur, 'harness');
 				candidates.push(
-					// 2026-11-20
-					// "Discover Ⰿ/≻/♕/⛯ Harness registry and ancestor project overlays in Upgrade/profiles.js":
-					// https://github.com/dmitry-ai/antigravity-addons/issues/63
-					path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json'),
-					path.join(harnessRoot, 'Artifacts', '≻', 'Deliverables', '⛯', 'paths.json'),
-					path.join(harnessRoot, 'code', 'paths.json')
+					// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+					// https://github.com/dmitry-ai/antigravity-addons/issues/107
+					path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json')
 				);
 				if (path.dirname(cur) === cur) {
 					break;
@@ -251,7 +245,9 @@ const resolvePathsVariables = ({filename, pathsRegistry, env = process.env} = {}
 	// https://github.com/dmitry-ai/antigravity-addons/issues/63
 	const resolvedReg = path.resolve(regFile);
 	overlayLoop: for (let cur = path.resolve(baseDir, '..'), depth = 0; 6 > depth; cur = path.dirname(cur), depth++) {
-		for (const rel of ['_/ꘖ/paths.json', 'ꘖ/paths.json', '.agents/paths.json']) {
+		// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/107
+		for (const rel of ['ꘖ/Ⰿ/♕/paths.json', '.agents/paths.json']) {
 			const overlay = path.join(cur, rel);
 			if (fs.existsSync(overlay) && path.resolve(overlay) !== resolvedReg) {
 				Object.assign(r, readJsonFile(overlay)?.variables ?? {});

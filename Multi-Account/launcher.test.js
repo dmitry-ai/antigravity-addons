@@ -763,7 +763,9 @@ test('readProfiles resolves ${HARNESS_SKILLS_DIR} from Harness paths.json and re
 	const tree = path.join(root, 'sim-ai');
 	const simHarnessReg = path.join(tree, 'harness', 'Ⰿ', '≻', '♕', '⛯', 'paths.json');
 	const simAddonsRoot = path.join(tree, 'products', 'Google', 'Antigravity', 'Addons');
-	const simOverlay = path.join(simAddonsRoot, 'ꘖ', 'paths.json');
+	// 2027-01-02 "Remove transitional V1/V2 path fallbacks in Antigravity Addons":
+	// https://github.com/dmitry-ai/antigravity-addons/issues/107
+	const simOverlay = path.join(simAddonsRoot, 'ꘖ', 'Ⰿ', '♕', 'paths.json');
 	const simProfilesFile = path.join(simAddonsRoot, 'Ⰿ', '≻', '♕', '⛯', 'Multi-Account', 'profiles.json');
 	fs.mkdirSync(path.dirname(simHarnessReg), {recursive: true});
 	fs.mkdirSync(path.dirname(simOverlay), {recursive: true});
