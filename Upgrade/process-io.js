@@ -119,6 +119,7 @@ const writeTempContent = (fileSystem, temporary, content, sync) => {
  * @used-by {@link import('../Folders/folders-manager.js').ensureMigratedConfig}
  * @used-by {@link import('../Folders/folders-manager.js').persistConfig}
  * @used-by {@link import('../Folders/folders-manager.js')}
+ * @used-by {@link import('../Folders/folders-storage.test.js')}
  * @used-by {@link import('../Multi-Account/durability.test.js')}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js').bootstrap}
  * @used-by {@link import('../Multi-Account/main-bootstrap.js').configureSecondaryProfile}

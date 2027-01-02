@@ -58,3 +58,20 @@ test('t04', async context => {
 	assert.equal(true, fs.existsSync(bootLog));
 	assert.match(fs.readFileSync(bootLog, 'utf8'), /ERROR:/);
 });
+// 2027-01-02
+// "Resolve V3 folders.json and runtime-snapshots paths in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/106
+test('t05', context => {
+	const root = createTempDir(context, 'ag-lkg-v3-');
+	const harnessRoot = path.join(root, 'harness');
+	const regFile = path.join(harnessRoot, 'Ⰿ', '≻', '♕', '⛯', 'paths.json');
+	const relFile = path.join(harnessRoot, 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots', 'releases', 'v3rev', 'paths.json');
+	const ptrFile = path.join(harnessRoot, 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots', 'current.json');
+	fs.mkdirSync(path.dirname(regFile), {recursive: true});
+	fs.mkdirSync(path.dirname(relFile), {recursive: true});
+	writeFileAtomic(regFile, Buffer.alloc(128, 0));
+	writeFileAtomic(relFile, JSON.stringify({variables: {SKILLS_ROOT: 'C:/skills-v3'}}));
+	writeFileAtomic(ptrFile, JSON.stringify({current: 'v3rev'}));
+	const vars = resolvePathsVariables({pathsRegistry: regFile});
+	assert.equal('C:/skills-v3', vars.SKILLS_ROOT);
+});

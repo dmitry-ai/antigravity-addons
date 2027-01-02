@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const {writeFileAtomic} = require('../Upgrade/process-io');
 const {createTempDir} = require('../Upgrade/test-helpers');
 const {FoldersStore} = require('./cdp-runtime');
 const manager = require('./folders-manager');
@@ -92,4 +93,20 @@ test('t07', context => {
 	fs.writeFileSync(file, '{');
 	manager.persistConfig(file, {folders: [{id: 'f1', name: 'Good3', parentId: null}], projectFolderMap: {}});
 	assert.equal('Good', JSON.parse(fs.readFileSync(file + '.bak', 'utf8')).folders[0].name);
+});
+// 2027-01-02
+// "Resolve V3 folders.json and runtime-snapshots paths in Antigravity Addons":
+// https://github.com/dmitry-ai/antigravity-addons/issues/106
+test('t08', context => {
+	const root = createTempDir(context, 'ag-folders-v3-');
+	const codeFolders = path.join(root, 'Ⰿ', '≻', '♕', '⛯', 'Folders');
+	const wtFolders = path.join(root, 'ꘖ', '♺', 'worktrees', 'wt1', 'Folders');
+	const trackedDir = path.join(root, 'ꘖ', 'Ⰿ', '♕');
+	fs.mkdirSync(codeFolders, {recursive: true});
+	fs.mkdirSync(wtFolders, {recursive: true});
+	fs.mkdirSync(trackedDir, {recursive: true});
+	writeFileAtomic(path.join(trackedDir, '.v3-layout.json'), '{"version":3}\n');
+	const expected = path.join(trackedDir, 'folders.json').replace(/\\/g, '/');
+	assert.equal(expected, manager.resolveDefaultConfigPath(codeFolders));
+	assert.equal(expected, manager.resolveDefaultConfigPath(wtFolders));
 });

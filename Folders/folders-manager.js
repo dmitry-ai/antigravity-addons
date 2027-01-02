@@ -16,6 +16,13 @@ const resolveDefaultConfigPath = (baseDir = __dirname, fileSystem = fs) => {
 	let r = path.join(baseDir, 'folders.json').replace(/\\/g, '/');
 	for (let cur = path.resolve(baseDir), depth = 0; 8 > depth; depth += 1) {
 		const metaDir = path.join(cur, 'ꘖ');
+		// 2027-01-02
+		// "Resolve V3 folders.json and runtime-snapshots paths in Antigravity Addons":
+		// https://github.com/dmitry-ai/antigravity-addons/issues/106
+		if (fileSystem.existsSync(path.join(metaDir, 'Ⰿ', '♕', '.v3-layout.json'))) {
+			r = path.join(metaDir, 'Ⰿ', '♕', 'folders.json').replace(/\\/g, '/');
+			break;
+		}
 		if (fileSystem.existsSync(metaDir) && (fileSystem.existsSync(path.join(metaDir, 'data')) || fileSystem.existsSync(path.join(cur, 'Ⰿ', '≻', '♕', '⛯')))) {
 			r = path.join(metaDir, 'data', 'folders.json').replace(/\\/g, '/');
 			break;

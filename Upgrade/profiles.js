@@ -160,6 +160,11 @@ const readLkgPathsFile = regFile => {
 	if (null === r) {
 		const regDir = path.dirname(path.resolve(regFile));
 		const storeDirs = [
+			// 2027-01-02
+			// "Resolve V3 folders.json and runtime-snapshots paths in Antigravity Addons":
+			// https://github.com/dmitry-ai/antigravity-addons/issues/106
+			path.resolve(regDir, '../../../..', 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots'),
+			path.resolve(regDir, '..', 'ꘖ', 'Ⰿ', '♙', 'runtime-snapshots'),
 			path.resolve(regDir, '../../../..', 'ꘖ', 'data', 'runtime-snapshots'),
 			path.resolve(regDir, '..', 'ꘖ', 'data', 'runtime-snapshots')
 		];
